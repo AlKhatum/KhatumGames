@@ -15,6 +15,7 @@
   function num(x, d) {
     if (x == null || !isFinite(x)) return "—";
     d = d == null ? (Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 10 ? 1 : 2) : d;
+    if (Math.abs(x) < 0.5 * Math.pow(10, -d)) x = 0;
     return Number(x).toLocaleString("ru-RU", { minimumFractionDigits: 0, maximumFractionDigits: d }).replace(/ /g, NB);
   }
   const pct = x => num(x * 100, 0) + "%";
@@ -368,7 +369,7 @@
       '<p class="mech-note">Живая природа и вода: ' + rows.filter(x => x.cat === "nat" && x.share == null).map(x => esc(x.name) + " — " + num(x.prod, 0)).join("; ") + ". Освоение территории " + pct(e.res.dev) + ", истощение " + num(G.dm * 100, 2) + "% за ход.</p>";
     const state = x => (x.state === "deficit" ? '<span style="color:var(--danger)"><b>дефицит</b></span>' : x.state === "build" ? '<span style="color:var(--pink-soft)">стройкам мало</span>' : "норма");
     const prods = "<h3>Продукты (УЕ за ход)</h3>" + T(["Продукт", "Выпуск", "Лор", "Расход на цепочки", "Население · заводы · армия", "Стройки: нужно", "Обеспеченность", "Состояние"], rows.filter(x => x.cat === "prod" || x.id === "water" || x.id === "flora").map(x => {
-      const basic = x.dem.pop + x.dem.fac + x.dem.army, chain = x.prod - x.left;
+      const basic = x.dem.pop + x.dem.fac + x.dem.army, chain = Math.max(0, x.prod - x.leftOwn);
       return [x.name + (x.lim ? ' <small>(упирается в: ' + (x.lim === "cap" ? "мощности заводов" : esc((rows.find(y => y.id === x.lim) || {}).name || x.lim).toLowerCase()) + ")</small>" : ""), num(x.prod, 0), x.mul === 1 ? "—" : "×" + num(x.mul, 2), num(chain, 0), num(basic, 0), num(x.dem.build, 0),
         x.ratio == null ? "—" : '<span style="color:' + (x.ratio < 0.5 ? "var(--danger)" : "inherit") + '"><b>' + pct(Math.min(x.ratio, 9.99)) + "</b></span> " + bar(Math.min(x.ratio, 1.5), 1.5), state(x)];
     }));
