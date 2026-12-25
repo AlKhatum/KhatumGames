@@ -1,0 +1,184 @@
+import {esc} from './shared.js'
+function conflictLayer(session,api){
+ const map=window.KGMap
+ if(!map?.battlefield)return
+ const tools=map.battlefield,gm=session.role==='gm'
+ const by=id=>document.getElementById(id)
+ const frame=by('mapFrame'),layer=by('conflictsLayer'),viewport=by('viewport')
+ const toggle=document.createElement('button'),panel=document.createElement('div')
+ toggle.id='battleToggle';toggle.textContent='Конфликты и рельеф'
+ panel.id='battlePanel';panel.hidden=true;panel.className='panel'
+ frame.append(toggle,panel)
+ let selected=-1,province=0,fronts=[],ground={},drawing=null,pointer=null,dirty=false,open=false,ready=false
+ const tip=t=>window.KG.toast(t)
+ const selectedFront=()=>fronts[selected]
+ const visible=()=>layer.style.display!=='none'
+ const names=()=>map.state?.countries||{}
+ const country=k=>names()[k]?.name?.replace(/\n/g,' ')||'—'
+ const prov=k=>map.state?.provinces?.[k]
+ const path=ps=>ps.map(([x,y],i)=>(i?'L':'M')+x+' '+y).join(' ')
+ function scale(){
+  const z=Math.min(3.9,Math.max(.15,1/map.view.s))
+  for(const node of layer.querySelectorAll('g[data-point]'))node.setAttribute('transform',`translate(${node.dataset.point}) scale(${z})`)
+ }
+ function svg(){
+  if(!ready||!visible())return
+  const f=selectedFront()
+  const areas=(f?.actors||[]).map(id=>`<path d="${tools.shape(id)||''}" fill="#f46237" fill-opacity=".29" stroke="#fd9660" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`).join('')
+  const sites=(f?.sites||[]).map(id=>`<path d="${tools.provincePath(id)||''}" fill="#efa530" fill-opacity=".21" stroke="#ffc65b" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('')
+  const pins=fronts.flatMap((x,i)=>x.sites.map((k,j)=>{
+   const p=prov(k)?.label
+   if(!p)return ''
+   const color=i===selected?'#ffcd56':'#ff7658'
+   return `<g data-point="${p.join(' ')}" data-spot="${i}" data-place="${j}" class="war-pin"><title>${esc(x.name)}</title><circle r="13" fill="#121723" stroke="${color}" stroke-width="2"/><text y="4" text-anchor="middle" fill="${color}" font-weight="bold" font-size="12">${i+1}</text></g>`
+  })).join('')
+  const lines=fronts.flatMap((x,i)=>x.drawings.map(d=>({...d,index:i})))
+  if(drawing)lines.push(drawing)
+  const shapes=lines.map(d=>`<path ${d===drawing?'id="frontDraft"':''} d="${path(d.points)}${d.kind==='area'&&d.points.length>2?'Z':''}" stroke="${d===drawing?'#70fff4':'#ff4c54'}" stroke-linejoin="round" stroke-width="3" vector-effect="non-scaling-stroke" fill="${d.kind==='area'?'#ff443c40':'none'}"><title>${esc(d.label)}</title></path>`).join('')
+  layer.innerHTML=areas+sites+shapes+pins
+  scale()
+ }
+ tools.afterView.push(scale)
+ function terrainCard(){
+  const t=ground[province]
+  if(!t)return '<p>Выберите провинцию на карте. Нажмите на её территорию или введите номер ниже.</p>'
+  return `<div class="ground-card"><small>№ ${province} · ${esc(t.type)}${t.coast?' · у моря':''}</small><b>${esc(prov(province)?.name)}</b>
+   ${t.hint?`<p>${esc(t.hint)}</p>${t.coast?'<p>Первая высадка даёт лёгкой пехоте +10%, механизированным +5%.</p>':''}
+   ${t.towns.length?`<p>Штурм города · ${t.towns.map(esc).join(', ')}. Шагоходные +10%, лёгкие и механизированные +5%. Город заменяет рельеф.</p>`:''}`:''}</div>`
+ }
+ function paint(){
+  panel.hidden=!open
+  if(!ready||!open)return
+  const f=selectedFront()
+  const keepEdit=by('battleEdit')?.open,keepName=by('battleName')?.value
+  panel.innerHTML=`<div class="bt-row"><b>Обстановка</b><button data-action="close" aria-label="Свернуть">×</button></div>
+  <div class="bt-row"><label><input id="showFront" type="checkbox" ${visible()?'checked':''}> Конфликты</label>
+  <label><input id="showLand" type="checkbox" ${by('provBordersLayer').style.display!=='none'?'checked':''}> Провинции</label></div>
+  <select id="frontSelect" aria-label="Горячая точка"><option value="-1">Все очаги · ${fronts.length}</option>${fronts.map((x,i)=>`<option value="${i}" ${selected===i?'selected':''}>${i+1}. ${esc(x.name)}</option>`).join('')}</select>
+  ${f?`<p>${esc(f.note)}</p><div class="bt-chips">${f.sites.map(k=>`<button data-locate="${k}">${esc(prov(k)?.name)}</button>`).join('')}</div>
+  <p>${f.actors.length?'Вовлечены · '+f.actors.map(x=>esc(country(x))).join(', '):'Страны не указаны'}</p>
+  ${f.drawings.map((d,i)=>`<div class="bt-row"><button data-locate="${d.province}">${d.kind==='line'?'Фронт':'Участок'} · ${esc(d.label)} · № ${d.province}</button>${gm?`<button data-delete="${i}" aria-label="Удалить участок">×</button>`:''}</div>`).join('')}`:''}
+  ${terrainCard()}
+  <div class="bt-row"><input id="provNumber" type="number" placeholder="№ провинции" min="1" max="1020" aria-label="Номер провинции"><button data-action="search">Перейти</button></div>
+  ${gm&&f?`<details id="battleEdit" ${dirty||drawing?'open':''}><summary>Участники и линия фронта · ГМ</summary>
+   <div class="bt-chips">${f.actors.map(id=>`<button data-actor="${id}">${esc(country(id))} ×</button>`).join('')}</div>
+   <select id="addActor" aria-label="Добавить страну"><option value="">＋ Участник</option>${Object.keys(names()).filter(id=>!f.actors.includes(id)).sort((a,b)=>country(a).localeCompare(country(b),'ru')).map(k=>`<option value="${esc(k)}">${esc(country(k))}</option>`).join('')}</select>
+   <button data-action="pin" ${province?'':'disabled'}>${f.sites.includes(province)?'Убрать метку':'Поставить метку'} ${province?'№ '+province:''}</button>
+   ${drawing?`<p>Рисуйте с зажатой кнопкой мыши или касаниями. Для завершения выберите «Готово».</p>
+   <div class="bt-row"><button data-action="finish">Готово</button><button data-action="undo">Шаг назад</button><button data-action="cancel">Отмена</button></div>`:`
+   <p>Выберите провинцию и назовите участок. Граница на карте не меняет владельца всей провинции.</p>
+   <input id="battleName" maxlength="100" placeholder="Название участка" aria-label="Название участка">
+   <div class="bt-row"><button data-action="line">Линия фронта</button><button data-action="area">Граница участка</button></div>`}
+   <div class="bt-row"><button class="bt-save" data-action="save" ${dirty&&!drawing?'':'disabled'}>Сохранить на карте</button>${dirty?'<button data-action="reset">Сбросить</button>':''}</div>
+  </details>`:''}`
+  if(keepEdit&&by('battleEdit'))by('battleEdit').open=true
+  if(keepName&&by('battleName'))by('battleName').value=keepName
+  viewport.classList.toggle('drawing-front',!!drawing)
+ }
+ function focus(k){
+  if(!prov(k)?.label)return tip('Провинция не найдена')
+  province=+k
+  tools.show('provBorders')
+  tools.centerOn(...prov(k).label,2)
+  paint()
+ }
+ function choose(i,j=0){
+  if(dirty||drawing){paint();return tip('Завершите или сбросьте правку участка.')}
+  selected=i;open=true
+  tools.show('conflicts')
+  const k=selectedFront()?.sites[j]
+  if(k)focus(k)
+  else {province=0;map.fit();paint()}
+  svg()
+ }
+ async function refresh(){
+  const data=await api('/theatre')
+  fronts=data.fronts;ground=data.ground;ready=true
+  if(!fronts[selected])selected=-1
+  dirty=false;drawing=null
+  paint();svg()
+ }
+ async function start(){
+  if(!ready){await map.ready();await refresh()}
+  open=true
+  tools.show('provBorders')
+  await tools.ensureProvinces()
+  paint();svg()
+ }
+ toggle.onclick=async()=>{if(open&&!drawing){open=false;paint();return}await start();tools.show('conflicts')}
+ window.addEventListener('front-layer',async e=>{
+  if(e.detail){await start()}else if(ready){layer.innerHTML='';paint()}
+ })
+ window.addEventListener('province-picked',async e=>{
+  if(drawing)return
+  province=+e.detail
+  if(!ready)await start()
+  open=true;paint()
+ })
+ panel.onchange=e=>{
+  const t=e.target
+  if(t.id==='frontSelect')choose(+t.value)
+  if(t.id==='showFront')tools.show('conflicts',t.checked)
+  if(t.id==='showLand')tools.show('provBorders',t.checked)
+  if(t.id==='addActor'&&t.value){selectedFront().actors.push(t.value);dirty=true;paint();svg()}
+ }
+ panel.onclick=async e=>{
+  const button=e.target.closest('button')
+  if(!button)return
+  const d=button.dataset,action=d.action,f=selectedFront()
+  try{
+   if(action==='close'){if(!drawing)open=false}
+   if(d.locate)focus(+d.locate)
+   if(action==='search')focus(+by('provNumber').value)
+   if(gm&&f){
+    if(d.actor){f.actors=f.actors.filter(x=>x!==d.actor);dirty=true}
+    if(d.delete!==undefined){f.drawings.splice(+d.delete,1);dirty=true}
+    if(action==='pin'&&province){f.sites=f.sites.includes(province)?f.sites.filter(x=>x!==province):[...f.sites,province];dirty=true}
+    if(action==='area'||action==='line'){
+     const label=by('battleName').value.trim()
+     if(!province||!label)return tip('Нужны провинция и название участка.')
+     drawing={kind:action,points:[],label,province}
+     tools.show('conflicts')
+    }
+    if(action==='undo')drawing.points.pop()
+    if(action==='cancel')drawing=null
+    if(action==='finish'){
+     if(drawing.points.length<(drawing.kind==='line'?2:3))return tip('Добавьте ещё точки на карте.')
+     f.drawings.push(drawing);drawing=null;dirty=true
+    }
+    if(action==='reset')return await refresh()
+    if(action==='save'){
+     button.disabled=true
+     const saved=await api('/theatre',f)
+     Object.assign(f,saved);dirty=false;tip('Границы участка сохранены')
+    }
+   }
+   paint();svg()
+  }catch(err){button.disabled=false;tip(err.message)}
+ }
+ function mark(e){
+  const [x,y]=tools.toMap(e),point=[(x%4087+4087)%4087,Math.max(0,Math.min(y,3554))]
+  const last=drawing.points.at(-1)
+  if(last&&Math.hypot(point[0]-last[0],point[1]-last[1])*map.view.s<3)return
+  if(drawing.points.length<1200){
+   drawing.points.push(point)
+   const draft=by('frontDraft')
+   draft?.setAttribute('d',path(drawing.points)+(drawing.kind==='area'&&drawing.points.length>2?'Z':''))
+  }
+ }
+ viewport.addEventListener('pointerdown',e=>{
+  const pin=e.target.closest('[data-spot]')
+  if(!drawing&&!pin)return
+  e.preventDefault();e.stopImmediatePropagation()
+  if(!drawing)return choose(+pin.dataset.spot,+pin.dataset.place)
+  pointer=e.pointerId;viewport.setPointerCapture(pointer);mark(e)
+ },true)
+ viewport.addEventListener('pointermove',e=>{if(drawing&&pointer===e.pointerId){e.stopImmediatePropagation();mark(e)}},true)
+ for(const event of ['pointerup','pointercancel'])viewport.addEventListener(event,e=>{if(pointer===e.pointerId){e.stopImmediatePropagation();pointer=null}},true)
+ const direct=new URLSearchParams(location.search).get('conflict')
+ if(location.hash.startsWith('#map')&&(direct!==null||visible())){
+  start().then(()=>{if(direct!==null&&fronts[+direct])choose(+direct)}).catch(e=>tip(e.message))
+ }
+}
+
+export {conflictLayer}

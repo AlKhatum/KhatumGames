@@ -1,0 +1,36 @@
+.turn-stats{display:grid;grid-template-columns:1.55fr repeat(4,1fr);margin:18px 0 0;background:#0b1c2a;border:1px solid #26485c;border-radius:12px;overflow:hidden}
+.turn-stats a{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:13px 20px;line-height:1.3;color:#aac0cd;font-size:13px;border-left:1px solid #244357}
+.turn-stats a:first-child{border:0;background:linear-gradient(110deg,#133545,#0b2132)}.turn-stats a:first-child b{font-size:15px;color:#dcf7ff}.turn-stats a:first-child small{color:#7ed7de}
+.turn-stats a:hover,.archive-menu a:hover{background:#163749}.turn-stats b{font-size:22px;font-variant-numeric:tabular-nums;color:#e3f6fe}
+.turn-ranking{width:100%;font-variant-numeric:tabular-nums}.turn-ranking th,.turn-ranking td{text-align:right;white-space:nowrap;padding:11px 15px}.turn-ranking th:nth-child(2),.turn-ranking td:nth-child(2){text-align:left}.turn-ranking .flag{width:33px;height:21px;object-fit:contain;vertical-align:middle;margin-right:8px}.turn-ranking a{color:#e0eaf2}.turn-ranking tr:hover{background:#102839}.gain{color:#79e6c6}.loss{color:#ffb397}.turn-ranking [hidden]{display:none}
+.issue-grid{display:grid;grid-template-columns:minmax(0,875px) minmax(210px,286px);gap:22px;align-items:start;max-width:1186px;margin:0 auto}
+.issue.panel{padding:clamp(22px,3.8vw,60px);min-width:0;background:#0b1725;border:1px solid #2a4359}
+.issue>header,.panel.issue-index,.panel.archive-menu{display:block;min-width:0;overflow-wrap:anywhere}
+.panel.archive-menu{overflow:visible}
+.issue-index a,.archive-menu a{white-space:normal}
+.issue header{border-bottom:1px solid #294255;padding-bottom:24px;margin-bottom:32px}.issue header h2{text-transform:none;color:#edf9ff;font-size:clamp(27px,3vw,44px);line-height:1.15;margin:12px 0 18px;font-weight:700;letter-spacing:-.02em}
+.issue h2.chron-h2{text-transform:none;color:#77deea;font-size:clamp(23px,2.4vw,32px);line-height:1.24;margin:1.9em 0 .7em;border-top:1px solid #25485b;padding-top:30px}
+.issue header+.chron-h2,.issue h2.chron-h2+.chron-h2{margin-top:0;padding:0;border:0}
+.issue .chron-cite,.issue .chron-h3{text-transform:none;font-size:clamp(19px,1.8vw,24px);font-weight:650;line-height:1.35;color:#f1f8fe;margin:1.7em 0 .85em}
+.issue p,.issue li,.turn-post p,.turn-post .answer p{font-size:17px;line-height:1.78;color:#d0dfeb;overflow-wrap:anywhere;white-space:pre-line;margin:1.15em 0}
+.issue ul{padding-inline-start:24px}.issue li::marker{color:#59c3e3}.issue li{margin:.5em 0}
+.issue blockquote{margin:0;padding:5px 16px;border-left:3px solid #3c96ad;color:#a6c4d6;font-size:14px;line-height:1.55;background:#112235}
+.issue .chron-blockquote:not(:has(+blockquote)){margin-bottom:20px}
+.turn-figure{margin:30px auto 38px}.turn-figure img,.turn-post figure img{display:block;width:100%;height:auto;max-height:86vh;object-fit:contain;margin:0 auto;cursor:zoom-in;border-radius:6px}
+.turn-figure figcaption{text-align:right;margin-top:8px;color:#8daabc;font-variant-numeric:tabular-nums}
+.issue-index{position:sticky;top:22px;max-height:calc(100vh - 44px);overflow:auto;border-color:#264459}
+.issue-index a{display:block;border-left:1px solid #254355;color:#acc4d5;padding:7px 14px;line-height:1.4;font-size:14px}
+.issue-index a.major{margin-top:16px;border:0;padding:4px 0 9px;color:#77deea;font-size:15px;font-weight:650}
+.issue-index a:hover{background:#10283a;color:white;border-color:#77deea}.issue-index small:last-child{display:block;margin-top:18px;line-height:1.5}
+.issue-links,.issue footer{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px}.source-vk,.issue-links a{font-size:14px;color:#8ed2eb}
+.issue footer{justify-content:space-between;padding-top:20px;border-top:1px solid #274257}
+.issue [id],.turn-post{scroll-margin-top:28px}.digest,.post-card{display:grid;grid-template-columns:36% minmax(0,1fr);gap:24px;align-items:center}
+.digest img,.post-card img{width:100%;height:auto;aspect-ratio:1.55;border-radius:7px;object-fit:cover}.digest h2{margin:10px 0}.digest p{margin:15px 0}
+.post-card{margin-top:18px;grid-template-columns:28% minmax(0,1fr);gap:20px}.post-card h2{text-transform:none;font-size:20px;line-height:1.3;color:#ecf6fb;margin:0}.post-card p{color:#afc3d4;font-size:14px;line-height:1.55;margin:9px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.archive-tile:hover{border-color:#4687a3}.post-card:hover h2,.post-card small{color:#73d3e2}.archive-tile .by small,.turn-post .by small{display:block}
+.archive-menu a{display:flex;align-items:center;gap:9px;padding:10px 2px;border-top:1px solid #20384c;font-size:14px;line-height:1.35}.archive-menu b{margin-left:auto;font-weight:500;color:#95adb9}.archive-menu .flag{width:26px;height:18px;flex-shrink:0;object-fit:contain}
+.turn-post.panel{padding:clamp(20px,3vw,46px)}.turn-post>.split:first-child{margin-bottom:22px}.turn-post .post-title{font-size:clamp(23px,2vw,32px);line-height:1.3;margin:24px 0}.turn-post .answer{padding:18px 22px;margin:24px 0}.turn-post .answer p{font-size:16px}.turn-post figure{margin:20px auto}
+.recap{margin:16px 0}.recap p{white-space:pre-line;line-height:1.65}.recap td{vertical-align:top}.recap table{min-width:480px;width:100%}.recap summary{cursor:pointer}.turn-ranking tr[hidden]{display:none!important}.state.entry small{line-height:1.5}
+@media(max-width:1130px){.turn-stats a{padding:11px 13px}.issue-grid{grid-template-columns:minmax(0,1fr)}.issue-index{position:static;grid-row:1;columns:2;max-height:none}.issue-index a{break-inside:avoid}.post-card{gap:12px}.post-card h2{font-size:17px}}
+@media(max-width:700px){.turn-stats{grid-template-columns:1fr 1fr}.turn-stats a:first-child{grid-column:span 2}.turn-stats a{border-bottom:1px solid #26485c}.post-card,.digest{grid-template-columns:1fr;gap:14px}.post-card img{max-height:215px}.issue-index{columns:1}.issue-index a{padding:4px 10px}.issue p,.issue li,.turn-post p,.turn-post .answer p{font-size:16px;line-height:1.65}.issue [id],.turn-post{scroll-margin-top:75px}.turn-post .answer{padding:13px}.issue .chron-cite{font-size:20px}.turn-ranking th,.turn-ranking td{padding:9px}.turn-ranking td:nth-child(2){white-space:normal;min-width:160px}}
+
