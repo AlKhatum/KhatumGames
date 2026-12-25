@@ -1,3 +1,4 @@
+import {artwork} from './public/media.js'
 import {esc} from './shared.js'
 const el=id=>document.getElementById(id)
 const uploader=`<input type="file" accept="image/png,image/webp,image/jpeg" name="picture">`
@@ -25,7 +26,7 @@ function panel(title,body,save,cta='Сохранить'){
 }
 function editPost(old,people,api){
  const block=x=>`<div class="pub-block" data-image="${esc(x.image)}">
- ${x.kind==='image'?`<img alt="" src="/KhatumGames/public/images/${esc(x.image)}">${input('Подпись','caption',x.caption)}`:input('Абзац','body',x.value,4)}
+ ${x.kind==='image'?`<img alt="" src="${artwork(x.image)}">${input('Подпись','caption',x.caption)}`:input('Абзац','body',x.value,4)}
  <button type="button" data-cut>Убрать блок</button></div>`
  const dialog=panel(old?'Правка публикации':'Добавить пост за государство',`
  ${old?`<p>${esc(people.find(p=>p.id===old.country).name)} · ${esc(old.period)}</p>`:`<label>Автор<select name="country">${people.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>`}
@@ -128,7 +129,7 @@ function replaceCopy(node,text){
 }
 function mount(node,item,picture){
  if(picture){
-  const url=item.image?'/KhatumGames/public/images/'+item.image:''
+  const url=item.image?artwork(item.image):''
   if(node.matches('img')){
    if(item.hide)node.hidden=true
    else if(url&&node.getAttribute('src')!==url)node.src=url
@@ -149,7 +150,7 @@ function mount(node,item,picture){
   if(item.image&&node.nextElementSibling?.dataset.content!==item.key){
    const fig=document.createElement('figure')
    fig.className='cms-image';fig.dataset.content=item.key
-   fig.innerHTML=`<img alt="${esc(item.caption)}" src="/KhatumGames/public/images/${item.image}">${item.caption?`<figcaption>${esc(item.caption)}</figcaption>`:''}`
+   fig.innerHTML=`<img alt="${esc(item.caption)}" src="${artwork(item.image)}">${item.caption?`<figcaption>${esc(item.caption)}</figcaption>`:''}`
    node.after(fig)
   }
  }

@@ -1,3 +1,4 @@
+import {artwork} from './public/media.js'
 import {archiveView} from './archive.js'
 import {levels,phases,period,esc} from './shared.js'
 const map='/KhatumGames/atlas.html#map/earth/flat',lore='/KhatumGames/atlas.html#wiki/lore',rules='/KhatumGames/atlas.html#wiki/mech/intro'
@@ -48,7 +49,7 @@ function welcome(state,people){
  const c=people.find(x=>x.id===state.country)
  return `<section class="greeting"><small>Вы играете за государство</small><h2><img class="flag" src="${c.flag}" alt="">${c.name}</h2><a href="#editor" class="primary">Написать пост →</a><a href="#card">Моя карточка →</a></section>`
 }
-const art=(item,i)=>item.image?'/KhatumGames/public/images/'+item.image:'/KhatumGames/assets/site/'+['c03f499ae93d7d98','6a6c53d84b73a6b9','7984f4aa0de16a58','b037dd21e215993d'][i%4]+'.jpg'
+const art=(item,i)=>item.image?artwork(item.image):'/KhatumGames/assets/site/'+['c03f499ae93d7d98','6a6c53d84b73a6b9','7984f4aa0de16a58','b037dd21e215993d'][i%4]+'.jpg'
 const teaser=(x,i)=>`<a class="teaser" href="${x.href||'#news/'+x.id}">
  <img src="${art(x,i)}" alt=""><div><small>${x.href?'Из лора мира':nameOf(x)+' · '+esc(x.period)}</small><h3>${esc(x.title)}</h3></div></a>`
 const stories=[{title:'Мир после Великого Потопа',href:lore+'/chronology'},{title:'Опорные города Евразии',href:lore+'/states/sov'}]

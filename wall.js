@@ -1,3 +1,4 @@
+import {artwork} from './public/media.js'
 import {vkLink} from './archive.js'
 import {adjustments,changesView,previewEdit,readEdit} from './dossier.js'
 import {effects,quoteVerdict} from './verdict.js'
@@ -6,7 +7,7 @@ const paragraph=(value='')=>({kind:'text',value})
 let draft,nextImage=0,revision=0,writing=false,loading=false,pending=Promise.resolve()
 let root,people,head,flag,notify,estimate,state,api,refresh,sendImage
 const country=id=>people.find(x=>x.id===id)
-const imgUrl=b=>'/KhatumGames/public/images/'+encodeURIComponent(b.image)
+const imgUrl=b=>artwork(b.image)
 const postHeader=p=>`<div class="split"><div class="by">${flag(p.country)}<div><strong>${country(p.country).name}</strong><small>${p.origin==='vk-q1'?'Архив ВК':p.byGM?'Публикация ГМа за страну':'Пост государства'} · ${p.period||period(state.world)}</small></div></div><span class="tag ${p.verdict?'approved':''}">${p.id==='draft'?'Черновик':p.verdict?'Вердикт вынесен':'Ожидает вердикта'}</span></div>`
 const body=p=>`<h2 class="post-title">${esc(p.title)}</h2>`+p.blocks.map(b=>b.kind==='text'?`<p>${esc(b.value)}</p>`:`<figure class="${b.scene?'scene':''}"><img loading="lazy" decoding="async" alt="${esc(b.caption||'Иллюстрация к статье')}" src="${imgUrl(b)}">${b.caption?`<figcaption>${esc(b.caption)}</figcaption>`:''}</figure>`).join('')
 const num=x=>x.toLocaleString('ru-RU')
