@@ -85,7 +85,7 @@ function overview(c,gm,updates){
  const stats=(start,end)=>measures.slice(start,end).map(([k,label])=>`<div data-metric="${k}"><small>${label}</small><b>${show(c[k])}</b></div>`).join('')
  return `<div class="summary-grid">
  <section class="panel"><h2>Выпуск за квартал</h2><div class="summary-stats">${stats(10,14)}</div></section>
- <section class="panel"><h2>Вооружённые силы</h2><div class="summary-stats">${stats(14,17)}<div><small>Военные ПО / кв.</small><b>${show(military)}</b></div></div><div class="buttons force-open"><a href="#forces/${c.id}" class="primary">Состав и оснащение →</a><a href="#forces/${c.id}/orders">Заявки${updates?.pending?` · ${updates.pending}`:""}</a></div></section>
+ <section class="panel"><h2>Вооружённые силы</h2><div class="summary-stats">${stats(14,17)}<div><small>Военные ПО / кв.</small><b>${show(military)}</b></div></div><div class="buttons force-open"><a href="#forces/${c.id}" class="primary">Состав и оснащение →</a></div></section>
  </div>
  <div class="power-line storage-line"><span>Зернохранилища　<b>${show(c.stores)}</b> · вместимость ${show(c.stores*15)}</span><span>${Object.values(c.queued).some(Boolean)?'К следующему кварталу　'+[['food','еды'],['services','услуг'],['stores','хранилищ']].filter(([k])=>c.queued[k]).map(([k,t])=>'+'+show(c.queued[k])+' '+t).join(' · '):'Нет одобренных строек в очереди'}</span></div>
  <details class="panel corporate" id="corporations"><summary>Корпорации · ${firms.length} <span>Налоги за квартал　+${show(tax)}</span></summary>
@@ -109,12 +109,11 @@ function dossier(state,directory,id){
  if(c.archived)return `<div class="page-head"><small class="kicker">Архив · I квартал 2200</small><h1>${esc(c.name)}</h1></div><section class="panel"><h2>Прекратили существование</h2><p>Карточка выведена из рейтинга и всех новых начислений. Гражданские активы учтены у получателя.</p><div class="buttons"><a href="#card/${c.successor}">${esc(state.cards[c.successor].name)} →</a><a href="#states/archive">Архив</a></div><h3>До передачи · исторические значения</h3>${measures.map(([k,label])=>`<div class="summary-row"><span>${esc(label)}</span><b>${show(c.audit.prior[k])}</b></div>`).join('')}<p>Прежний военный состав не зачисляется получателю автоматически. Данные не участвуют в суммах по миру.</p></section>`
  const posts=state.posts.filter(p=>p.country===c.id)
  const own=posts.filter(p=>p.period===period(state.world))
- const pending=own.filter(p=>!p.verdict)
  return `<div class="dossier">
  <div class="card-context"><span class="kicker">${gm?'Карточки государств · ГМ':'Личная карточка'} · ${period(state.world)} · ${phases[state.world.phase]}</span>
- ${gm?`<select id="chooseCard" aria-label="Государство">${[true,false].map(active=>`<optgroup label="${active?'Игроки':'Остальные страны'}">${directory.filter(x=>x.active===active).map(x=>`<option value="${x.id}" ${c.id===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>`:'<small>Только вы и ГМ</small>'}</div>
+ ${gm?`<select id="chooseCard" aria-label="Государство">${[true,false].map(active=>`<optgroup label="${active?'Игроки':'Остальные страны'}">${directory.filter(x=>x.active===active).sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(x=>`<option value="${x.id}" ${c.id===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>`:'<small>Только для чтения · вы и ГМ</small>'}</div>
  <section class="country-banner"><div class="country-emblem">${flag(country)}</div><div><h1>${esc(c.name)}</h1><p>${esc([c.capital,c.form,c.regime].filter(Boolean).join(' · '))}</p><small>${esc([c.leader,c.vector].filter(Boolean).join(' · '))}</small></div>
- <div class="card-actions">${gm?`<a class="primary" href="#card/${c.id}/edit" id="openFields">Изменить показатели</a>`:`<a class="primary" href="#editor">Написать пост →</a>`}
+ <div class="card-actions">${gm?`<a class="primary" href="#card/${c.id}/edit" id="openFields">Изменить показатели</a>`:''}
  <a href="${linkTo(country)}">${country.onMap?'Открыть карту':'Открыть статью'} ↗</a></div></section>
  ${!c.checked?'<div class="check-pending">Ожидает сверки с ВК · I квартал прошёл на стене группы. Сейчас действуют предложенные стартовые значения II квартала с правками ГМа.</div>':'<div class="check-pending verified">ГМ сверил итоги I квартала с ВК.</div>'}
  ${gm&&location.hash.endsWith('/edit')?`<form id="cardForm" class="panel"><h2>Открытые сведения</h2>
@@ -122,17 +121,17 @@ function dossier(state,directory,id){
  <label>Флаг<input id="publicFlag" type="file" accept="image/png,image/webp,image/jpeg"></label>
  ${country.active?'':`<label>Зависимость · пусто для суверенной страны<input id="publicTerritory" maxlength="100" value="${esc(country.territory)}"></label>`}
  <label><input id="resetFlag" type="checkbox"> Восстановить исходный флаг</label></div>
- <h2>Закрытые показатели · было → станет</h2>${adjustments(c,true)}<div class="buttons"><button class="primary">Сохранить карточку</button><a href="#card/${c.id}">Отмена</a></div></form>`:''}
+ <h2>Закрытые показатели · было → станет</h2><p>Общая численность распределяется по текущим долям. Чтобы изменить отдельный класс, откройте «Состав и оснащение». При сокращении первыми списываются последние номера.</p>${adjustments(c,true)}<div class="buttons"><button class="primary">Сохранить карточку</button><a href="#card/${c.id}">Отмена</a></div></form>`:''}
  <div class="power-line"><a href="#states/rating">Национальная мощь　<b>${show(c.score)}</b>　·　${c.rank} место из ${directory.filter(x=>!x.archived).length} ↗</a><a href="/KhatumGames/atlas.html#wiki/mech/indicators">Что значат показатели ↗</a></div>
  <div class="panel card-measures">${measures.slice(0,10).map(([key,label,max])=>`<div data-metric="${key}"><small>${label}</small><b>${show(c[key])}</b>${(max===100||max===10||key==='av')&&c[key]!=null?`<div class="metric-track"><i style="width:${Math.min(100,c[key]*100/max)}%"></i></div>`:''}</div>`).join('')}</div>
  <div class="power-line"><span>Прямые сборы　<b>${show(c.industry.income)}</b></span><span>Свободно в казне　<b>${show(c.treasury-(c.reserved||0))}</b></span><span>Ремонт флота　<b>${c.damaged||0}</b> · вне ремонта　<b>${c.ships-(c.damaged||0)}</b></span></div>
  ${overview(c,gm,state.forceUpdates?.[c.id])}
  ${retrospective(c,gm)}
  <div class="card-columns"><div>
- <section class="panel"><h2>Ход государства</h2>
- <p>${own.length?'Постов за квартал · '+own.length+'　Ожидают вердикта · '+pending.length:gm?'Игрок пока не отправил пост за этот квартал.':'Опишите решения страны в посте за квартал. Закрытую часть укажите в записке ГМу.'}</p>
- ${own.map(x=>`<a class="case-row" href="#${gm&&!x.verdict?'verdict':'wall'}/${x.id}"><b>${esc(x.title)}</b><small>${x.note?'С запиской · ':''}${x.verdict?'Есть вердикт':'На рассмотрении'} →</small></a>`).join('')}
- <div class="buttons">${gm?`<a href="#wall/pending">К очереди ГМа →</a>`:'<a href="#economy">Проверить план квартала →</a>'}<a href="#wall">Игровая стена</a></div></section>
+ <section class="panel"><h2>Архив хода</h2>
+ <p>${own.length?'Публикаций за квартал · '+own.length:'За этот квартал в архиве пока нет публикаций.'}</p>
+ ${own.map(x=>`<a class="case-row" href="#wall/${x.id}"><b>${esc(x.title)}</b><small>${x.verdict?'Есть вердикт':'Публикация'} →</small></a>`).join('')}
+ <div class="buttons"><a href="#wall">Архив ВК</a></div></section>
  ${posts.some(x=>x.origin==='vk-q1')?'<section class="panel"><h2>Публикации I квартала</h2>'+posts.filter(x=>x.origin==='vk-q1').map(p=>'<a class="case-row" href="#wall/'+p.id+'">'+esc(p.title)+' →</a>').join('')+'</section>':''}
  <section class="panel"><h2>Последние изменения</h2>${c.log.slice(0,6).map(x=>`<h3>${esc(x.reason)}</h3>${changesView(x.changes)}`).join('')||'<p>Изменений в карточке пока нет.</p>'}</section></div>
  <div>${c.message?`<section class="panel"><h2>Сообщение ГМа</h2><p>${esc(c.message)}</p></section>`:''}

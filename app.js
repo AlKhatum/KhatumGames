@@ -6,7 +6,7 @@ import {makeWall} from './wall.js'
 import {quarter,foodPlan,fourQuarters} from './food.js'
 import {fundingPlan} from './finance.js'
 import {defaults,esc} from './shared.js'
-import {admin,saveAdmin,spotRow,sidebar,home,news,spots,clock} from './home.js'
+import {admin,mediaInfo,saveAdmin,spotRow,sidebar,home,news,spots,clock} from './home.js'
 const el=id=>document.getElementById(id)
 const root=el('root'),people=await (await fetch('/KhatumGames/countries.json')).json()
 const n=x=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:2})
@@ -46,9 +46,6 @@ function plan(c,key){
  const remains=automatic&&r.remaining?' Останется закрыть '+n(r.remaining)+'.':''
  return {text:`Расход ${n(r.spent)} ПО. Останется ${n(r.left)} ПО. ${additions} со следующего квартала.${remains}`,blocked:false}
 }
-function estimate(c){
- return defaults(state.cards[c.id])
-}
 function field(key,title,max=1000000,step=.01,min=0){
  return `<label>${title}<input type="number" name="${key}" min="${min}" max="${max}" step="${step}" required value="${current[key]}"></label>`
 }
@@ -63,7 +60,7 @@ function comparison(c){
 }
 function calculator(){
  if(current.version!==state.cards[current.id].version)current=defaults(state.cards[current.id])
- return head('Расчёт квартала','Экономика · без списания ресурсов','Взяты показатели страны и число хранилищ. При подборе строек учитывается очередь. Складской запас и договоры задайте для прогноза. Измените их, чтобы проверить решение до поста.')+
+ return head('Расчёт квартала','Экономика · без списания ресурсов','Взяты показатели страны и число хранилищ. При подборе строек учитывается очередь. Складской запас и договоры задайте для прогноза. Измените их, чтобы проверить расчёт перед изменением карточки.')+
  `<div class="columns even"><form class="panel" id="calc">
  <h2>План государства</h2><label>Государство${selectCountry('nation',current.id)}</label>
  ${fields([['life','Уровень жизни',100],['civil','Гражданские ПО',1000000,1]])}
@@ -76,7 +73,7 @@ function calculator(){
  <details><summary>Вручную · договоры, казна и дефицит</summary>
  ${fields([['contracts','Еда по договорам'],['market','Еда в продаже'],['price','Цена единицы',10000,.01,.01],['treasury','Казна'],['gmLimit','Лимит ГМа, деньги'],['shadow','Помощь тени, оценка'],['streak','Ходов нехватки качества подряд',10000,1]])}
  <small>При нулевом лимите игрока новых закупок нет. Действующие поставки уже оплачены. Помощь тени здесь задаётся для примера.</small></details>
- <div class="buttons">${state.role==='player'?'<a href="#editor" class="primary">Написать пост →</a>':'<a href="#wall/pending">К вердиктам →</a>'}<button type="button" id="reset">Сбросить</button></div></form>
+ <div class="buttons"><a href="#card/${current.id}">Карточка страны →</a><button type="button" id="reset">Сбросить</button></div></form>
  <div id="summary" class="flow"></div></div>${comparison(current)}`
 }
 function recalc(){
@@ -106,10 +103,7 @@ function recalc(){
  }catch(e){el('construction').textContent=e.message;el('summary').replaceChildren()}
 }
 async function sendImage(file){
- if(file.size>8*1024*1024)throw Error('Размер изображения не должен превышать 8 МБ.')
- const test=await createImageBitmap(file).catch(()=>null)
- if(!test)throw Error('Не удалось открыть изображение.')
- test.close()
+ if(file.size>10*1024*1024)throw Error('Размер изображения не должен превышать 10 МБ.')
  return (await api('/images',file)).id
 }
 const [state,directory]=await Promise.all([api('/state'),fetch('/KhatumGames/directory.json').then(r=>r.json())])
@@ -117,29 +111,40 @@ bindDossier(root,state,api,refresh,notify)
 bindPublishing(root,state,people,api,refresh,notify)
 publisher({state,api,notify})
 if(state.role!=='guest')current=defaults(state.cards[state.country||'26'])
-async function refresh(){
- const value=await api('/state')
+let refreshing=Promise.resolve()
+function refresh(){
+ refreshing=refreshing.catch(()=>{}).then(syncState)
+ return refreshing
+}
+async function syncState(){
+ const value=await api('/state',undefined,state.sync)
+ if(!value)return false
  if(state.country!==value.country||state.role!==value.role){location.reload();return false}
- if(JSON.stringify(state)===JSON.stringify(value))return false
- const old=state.cards[current?.id],next=value.cards[current?.id]
+ const nextDirectory=value.cards?await fetch('/KhatumGames/directory.json').then(r=>r.json()):null
+ const old=state.cards[current?.id],next=value.cards?.[current?.id]
  if(next&&next.version!==old?.version&&location.hash!=='#economy')current=defaults(next)
+ if(value.postDelta){
+  const posts=new Map(state.posts.map(p=>[p.id,p]))
+  for(const p of value.postDelta)if(p.removed)posts.delete(p.id);else posts.set(p.id,p)
+  value.posts=[...posts.values()].sort((a,b)=>b.time-a.time)
+  delete value.postDelta
+ }
+ Object.assign(state,value)
  const forces=root.querySelector('.forces[data-revision]')
  if(forces){
   const id=forces.dataset.country
-  const revision=[value.cards[id]?.version,value.forceUpdates?.[id]?.version||0,value.world.year*4+value.world.quarter].join('/')
+  const revision=[state.cards[id]?.version,state.forceUpdates?.[id]?.version||0,state.world.year*4+state.world.quarter].join('/')
   if(revision!==forces.dataset.revision){
    const msg=forces.querySelector('#f-error')
-   msg.textContent='Данные изменились. Нажмите «Обновить», чтобы увидеть новые решения и остаток ПО.'
+   msg.textContent='Данные изменились. Нажмите «Обновить», чтобы увидеть изменения состава.'
    msg.hidden=false
   }
  }
- Object.assign(state,value)
- if(el('inboxCount'))el('inboxCount').textContent=Object.values(state.forceUpdates||{}).reduce((s,c)=>s+c.pending,0)
- directory.splice(0,directory.length,...await (await fetch('/KhatumGames/directory.json')).json())
+ if(nextDirectory)directory.splice(0,directory.length,...nextDirectory)
  return true
 }
-const wall=await makeWall({root,people,head,flag,notify,estimate,state,api,refresh,sendImage})
-const menu=connectNavigation({people,notify,flush:wall.flush,update:()=>update()})
+const wall=makeWall({root,people,head,flag,state})
+const menu=connectNavigation({people,notify,state,update:()=>update()})
 root.addEventListener('click',e=>{
  const target=e.target.closest('button')
  if(!target)return
@@ -158,16 +163,22 @@ function render(keep=false){
   location.replace('/KhatumGames/atlas.html'+path)
   return
  }
- if(['card','forces'].includes(section)&&state.role==='guest')section='home'
- if((['editor','preview'].includes(section)&&state.role!=='player')||(['gm','verdict'].includes(section)&&state.role!=='gm')||(section==='economy'&&state.role==='guest')){
-  section=section==='gm'||section==='economy'?'home':'wall'
-  history.replaceState(null,'','#'+section)
+ if(['editor','preview','verdict'].includes(section)||section==='wall'&&id==='pending'){
+  section='wall';id=undefined;history.replaceState(null,'','#wall')
  }
- if(!['home','card','forces','wall','editor','preview','verdict','gm','news','hotspots','states','economy'].includes(section))section='home'
+ if(['card','forces'].includes(section)&&state.role==='guest'){
+  section='home';history.replaceState(null,'','#home')
+ }
+ if(['gm','economy'].includes(section)&&state.role!=='gm'){
+  section='home';history.replaceState(null,'','#home')
+ }
+ if(section==='gm'&&id==='inbox'){id=undefined;history.replaceState(null,'','#gm')}
+ if(section==='forces'&&sub==='orders'){sub='land';history.replaceState(null,'','#forces/'+(id||state.country||'8')+'/land')}
+ if(section==='card'&&state.role==='player'&&id)history.replaceState(null,'','#card')
+ if(!['home','card','forces','wall','gm','news','hotspots','states','economy'].includes(section))section='home'
  el('rail').innerHTML=sidebar(state,people,section)
- root.innerHTML=section==='forces'?'<div class="forces"><h1>Вооружённые силы</h1><p>Загружаем состав…</p></div>':section==='home'?home(state,people,directory):section==='states'?catalogue(directory,state.role==='gm',id):section==='card'?dossier(state,directory,id):section==='economy'?calculator():section==='news'?news(state,id):section==='hotspots'?spots(state):section==='gm'?admin(state,id,sub):wall.render(section,id)
+ root.innerHTML=section==='forces'?'<div class="forces"><h1>Вооружённые силы</h1><p>Загружаем состав…</p></div>':section==='home'?home(state,people,directory):section==='states'?catalogue(directory,state.role==='gm',id):section==='card'?dossier(state,directory,id):section==='economy'?calculator():section==='news'?news(state,id):section==='hotspots'?spots(state):section==='gm'?admin(state,id,sub,people):wall.render(section,id)
  if(section==='forces')forcesScreen({host:root.firstElementChild,state,api,notify,refresh,id,section:sub,directory})
- wall.impact()
  previewEdit(state)
  recalc()
  clock(state.world)
@@ -180,14 +191,33 @@ function render(keep=false){
 }
 root.addEventListener('submit',async e=>{
  e.preventDefault()
+ if(e.target.id==='setAccess'){
+  const form=e.target,save=form.querySelector('button'),msg=el('accessMessage')
+  save.disabled=true
+  try{
+   const data=Object.fromEntries(new FormData(form))
+   if(data.password!==data.repeat)throw Error('Пароли не совпадают.')
+   await api('/access',{country:data.country,password:data.password})
+   const assigned=state.accessControl.assigned
+   if(!assigned.includes(data.country)){
+    assigned.push(data.country)
+    el('assignedCount').textContent=assigned.length
+    form.elements.country.selectedOptions[0].textContent+=' · назначен'
+   }
+   msg.textContent='Пароль изменён. Прежние сеансы завершены.'
+   form.reset()
+  }catch(err){msg.textContent=err.message}finally{save.disabled=false}
+  return
+ }
  if(e.target.id!=='admin')return
  const btn=e.target.querySelector('[type=submit]')
  btn.disabled=true
  try{
-  await saveAdmin(e.target,state,api,sendImage)
+  const saved=await saveAdmin(e.target,state,api,sendImage)
+  if(saved?.backup)downloadCopy('before-turn')
   await refresh()
   location.hash='home'
-  notify('Изменения сохранены на локальном сайте')
+  notify('Изменения сохранены')
  }catch(err){if(el('adminError'))el('adminError').textContent=err.message}finally{btn.disabled=false}
 })
 root.addEventListener('input',e=>{
@@ -197,15 +227,39 @@ root.addEventListener('input',e=>{
 root.addEventListener('click',e=>{
  if(e.target.id==='reset'){current=defaults(state.cards[current.id]);choice='food';render()}
 })
+function downloadCopy(name){
+ const link=document.createElement('a')
+ link.href='/api/backup/'+name
+ link.download=''
+ link.click()
+}
+root.addEventListener('click',async e=>{
+ if(e.target.id==='mediaCheck'){
+  e.target.disabled=true
+  try{
+   const status=await api('/media/check',{})
+   state.accessControl.media=status
+   if(el('mediaStats'))el('mediaStats').innerHTML=mediaInfo(status)
+  }catch(err){notify(err.message)}finally{e.target.disabled=false}
+  return
+ }
+ if(e.target.id!=='backupNow')return
+ e.target.disabled=true
+ try{await api('/backup',{});downloadCopy('manual')}
+ catch(err){notify(err.message)}finally{e.target.disabled=false}
+})
 addEventListener('hashchange',()=>{menu(false);render();update()})
+let polling=false
 const update=async()=>{
- if(state.readOnly||document.hidden)return
+ if(state.readOnly||document.hidden||polling)return
+ polling=true
  try{
-  if(await refresh()&&(location.hash==='#gm/inbox'||!/^(#forces|#editor|#preview|#economy|#verdict|#gm|#card\/.+\/edit)/.test(location.hash)))render(true)
- }catch{notify('Не удалось обновить страницу. Проверьте соединение.')}
+  if(await refresh()&&(!/^(#forces|#economy|#gm|#card\/.+\/edit)/.test(location.hash)))render(true)
+ }catch{notify('Не удалось обновить страницу. Проверьте соединение.')}finally{polling=false}
 }
 setInterval(()=>clock(state.world),1000)
-if(!state.readOnly)setInterval(update,5000)
+if(!state.readOnly)setInterval(update,15000)
+addEventListener('visibilitychange',update)
 addEventListener('focus',update)
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 render()

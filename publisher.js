@@ -28,13 +28,14 @@ function editPost(old,people,api){
  const block=x=>`<div class="pub-block" data-image="${esc(x.image)}">
  ${x.kind==='image'?`<img alt="" src="${artwork(x.image)}">${input('Подпись','caption',x.caption)}`:input('Абзац','body',x.value,4)}
  <button type="button" data-cut>Убрать блок</button></div>`
- const dialog=panel(old?'Правка публикации':'Добавить пост за государство',`
+ const dialog=panel(old?'Правка публикации':'Добавить публикацию из ВК',`
  ${old?`<p>${esc(people.find(p=>p.id===old.country).name)} · ${esc(old.period)}</p>`:`<label>Автор<select name="country">${people.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>`}
  ${input('Заголовок','title',old?.title)}
  <div class="pub-blocks">${(old?.blocks||[{kind:'text'}]).map(block).join('')}</div>
  <div class="pub-actions"><button type="button" data-add-text>＋ Абзац</button><button type="button" data-add-image>＋ Изображение</button></div>
- ${old?.verdict?input('Опубликованный вердикт','ruling',old.verdict.text,4):''}
- <small>Записка игрока и журнал изменений карточки останутся без изменений.</small>`,async(data,d)=>{
+ ${input('Ссылка на публикацию в ВК','source',old?.source||'')}
+ ${input('Вердикт ГМа из ВК','ruling',old?.verdict?.text||'',4)}
+ <small>Публикация пополнит открытый архив. Показатели страны меняются отдельно в карточке.</small>`,async(data,d)=>{
   const blocks=[]
   for(const node of d.querySelectorAll('.pub-block')){
    const text=node.querySelector('textarea')
@@ -45,7 +46,7 @@ function editPost(old,people,api){
     blocks.push({kind:'image',image,caption:node.querySelector('[name=caption]').value})
    }
   }
-  const result=await api('/manage-post',{id:old?.id,title:data.title,country:old?.country||data.country,blocks,ruling:data.ruling})
+  const result=await api('/manage-post',{id:old?.id,title:data.title,country:old?.country||data.country,blocks,ruling:data.ruling,source:data.source})
   history.replaceState(null,'','/KhatumGames/#wall/'+result.id)
   location.reload()
  })

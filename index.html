@@ -99,6 +99,21 @@ html:has(#standby:not([hidden])) { overflow: hidden }
 <div id="shade" hidden></div>
 <aside id="rail" aria-label="Меню сайта"></aside>
 <main id="root" class="body" aria-live="polite"></main>
+<dialog id="welcome" aria-labelledby="welcomeTitle">
+<div class="split"><div class="brand"><img src="/KhatumGames/assets/logo.jpg" alt="">BEYOND <b>EARTH</b></div><button id="dialogClose" aria-label="Закрыть">×</button></div>
+<h2 id="welcomeTitle">Вход в игру</h2>
+<div id="homeAuth"><button data-role="player" id="authPlayer">Игрок</button><button data-role="gm" id="authAdmin">Администратор · ГМ</button></div>
 
+      <section id="playerLogin">
+       <p>Карточка государства доступна только его игроку и ГМу.</p>
+       <label>Государство<select id="plCountry"></select></label>
+       <p><a id="viewCountry">Открытая статья государства ↗</a></p>
+      </section>
+      <section id="gmLogin" hidden>
+       <p>Администратор обновляет показатели и состав войск, публикует новости и сводки по материалам ВК.</p>
+      </section>
+      <p id="connection" role="status"></p><a class="primary" id="openLogin" hidden>Продолжить на игровом сервере →</a>
+<button type="button" class="guest-button" id="guest">Продолжить как гость</button>
+</dialog>
 <div role="status" id="toast" hidden></div>
 </body></html>

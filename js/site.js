@@ -410,8 +410,12 @@
   // ---------- Вики: события, лор ----------
   const WIKI = { guide: "wikiGuide", events: "wikiEvents", lore: "wikiLore", mech: "wikiMech", calc: "wikiCalc", my: "wikiCalc" };
   let wikiSub = "events";
+  // Первичная загрузка и правки ГМа могут повторно открыть тот же маршрут,
+  // пока карта или текст страны ещё загружаются. Заполняет статью только последний запрос.
+  let routeRevision = 0;
   document.querySelectorAll("#wikiNav button").forEach(b => b.addEventListener("click", () => KG.go("wiki/" + b.dataset.wiki)));
   window.addEventListener("routechange", e => {
+    routeRevision++;
     const p = e.detail.parts;
     if (p[0] === "gallery") renderGallery();
     if (p[0] !== "wiki") return;
@@ -502,9 +506,9 @@
     if (!a) { KG.go("wiki/lore", true); return; }
     $("loreHome").classList.add("hidden");
     const art = $("loreArticle"); art.classList.remove("hidden"); art.innerHTML = "";
-    if (specialOf(a) === "states" && sub) { renderStatePage(art, sub); return; }
-    if (specialOf(a) === "regions" && sub) { renderRegionPage(art, sub); return; }
-    if (specialOf(a) === "corporations" && sub) { renderCorpPage(art, sub); return; }
+    if (specialOf(a) === "states" && sub) { renderStatePage(art, sub, routeRevision); return; }
+    if (specialOf(a) === "regions" && sub) { renderRegionPage(art, sub, routeRevision); return; }
+    if (specialOf(a) === "corporations" && sub) { renderCorpPage(art, sub, routeRevision); return; }
     const k = f => "list:lore:" + a.id + ":" + f;
     art.append(hero("lore/" + a.id, { back: "wiki/lore", titleKey: k("title"), title: a.title || "", subKey: k("sub"), sub: a.sub || "" }),
       h("div", { class: "rich lore-text" + (specialOf(a) ? " special" : ""), "data-edit": k("html"), "data-placeholder": specialOf(a) ? "Вступление к разделу (необязательно)…" : "Раздел в разработке. Скоро здесь появятся статьи — а пока лор живёт в головах игроков и ГМа.", html: a.html || "" }));
@@ -629,8 +633,9 @@
     body.append(KG.stagger(g));
     applyTexts(body);
   }
-  async function renderRegionPage(art, sub) {
+  async function renderRegionPage(art, sub, revision) {
     const [L, st] = await Promise.all([KG.lore(), mapState()]);
+    if (revision !== routeRevision) return;
     const r = regionsOf(L).find(x => x.id === sub);
     if (!r) { KG.go("wiki/lore/regions", true); return; }
     const C = st.countries || {}, AL = st.alliances || {};
@@ -651,8 +656,9 @@
     applyTexts(art); refreshEditable();
   }
 
-  async function renderStatePage(art, sub) {
+  async function renderStatePage(art, sub, revision) {
     const [L, st] = await Promise.all([KG.lore(), mapState()]);
+    if (revision !== routeRevision) return;
     const C = st.countries || {}, AL = st.alliances || {};
     const bigFlag = id => h("span", { class: "hero-flag", title: oneLine((C[id] || {}).name || ""), style: (C[id] || {}).flag ? "background-image:" + cssUrl(C[id].flag) : null });
     const onMap = id => h("button", { class: "small-btn ls-map", "data-country": id, title: "Открыть карту на этой стране", onclick: () => KG.showOnMap(id) }, flagOf(C[id]), " " + oneLine((C[id] || {}).name || id) + " на карте");
@@ -673,6 +679,7 @@
     const s = L.byId[sub];
     if (!s) { KG.go("wiki/lore/states", true); return; }
     await KG.loreHtml(s, "state"); // текст статьи — отдельным файлом
+    if (revision !== routeRevision) return;
     const al = (C[s.map[0]] || {}).alliance, un = L.unions.find(x => x.id === al);
     const i = L.states.indexOf(s), prev = L.states[i - 1], next = L.states[i + 1];
     // паспорт, заголовок и статья правятся ГМом прямо на странице
@@ -690,12 +697,14 @@
   }
   // Статья о корпорации: #wiki/lore/corporations/<id>; подразделения ведут на статью родителя
   const corpKey = (c, f) => "lore.corp." + c.id + "." + f;
-  async function renderCorpPage(art, sub) {
+  async function renderCorpPage(art, sub, revision) {
     const L = await KG.lore(), list = L.corps || [];
+    if (revision !== routeRevision) return;
     const c = list.find(x => x.id === sub || (x.kids || []).includes(sub));
     if (!c) { KG.go("wiki/lore/corporations", true); return; }
     if (c.id !== sub) { KG.go("wiki/lore/corporations/" + c.id, true); return; }
     await KG.loreHtml(c, "corp"); // текст статьи — отдельным файлом
+    if (revision !== routeRevision) return;
     const i = list.indexOf(c), prev = list[i - 1], next = list[i + 1];
     const pas = h("div", { class: "rich ls-passport", "data-edit": corpKey(c, "passport"), "data-placeholder": "Паспорт корпорации…" }, Object.entries(c.passport || {}).map(([k, v]) => h("span", null, k + " ", h("b", { text: v }))));
     art.append(hero("corp/" + c.id, { back: "wiki/lore/corporations", titleKey: corpKey(c, "title"), title: c.title }),

@@ -33,7 +33,7 @@ el('galGrid').addEventListener('click',event=>{
 })
 const [state,people]=await Promise.all([api('/session'),fetch('/KhatumGames/countries.json').then(r=>r.json())])
 conflictLayer(state,api)
-const closeMenu=connectNavigation({people,notify:msg=>window.KG.toast(msg)})
+const closeMenu=connectNavigation({people,state,notify:msg=>window.KG.toast(msg)})
 const rail=el('rail')
 rail.innerHTML=sidebar(state,people,'')
 publisher({state,api,notify:msg=>window.KG.toast(msg)})

@@ -118,3 +118,9 @@ dialog::backdrop{background:#010710ca;backdrop-filter:blur(6px)}
 .spot-link b:before{content:'●';font-size:10px;padding-right:7px;color:#ff916a}
 @media(min-width:801px) and (max-width:1260px){.greeting h2{font-size:19px}}
 @media(max-width:390px){.greeting .ico-svg{display:none}.mast-main p{font-size:13px}}
+#welcome [hidden]{display:none!important}
+#welcome #connection{color:#ccdbe6;padding:12px 14px;border:1px solid #41677d;background:#0b1e2b;line-height:1.55}
+#welcome #openLogin{border:1px solid var(--cyan);padding:12px;text-align:center}
+#welcome select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+#welcome form,#welcome section{min-width:0}
+#homeAuth button{white-space:normal;line-height:1.25}

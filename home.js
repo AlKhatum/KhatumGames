@@ -6,16 +6,6 @@ const svg=k=>`<svg class="ico-svg" aria-hidden="true"><use href="#i-${k}"/></svg
 const date=t=>new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'long'})
 const nameOf=x=>x.kind==='summary'?'Сводка':'Событие'
 const badge=(icon,label,extra='')=>`<div class="section-h"><h2>${svg(icon)}${label}</h2>${extra}</div>`
-const totalRequests=state=>Object.values(state.forceUpdates||{}).reduce((s,c)=>s+c.pending,0)
-function inbox(state){
- const rows=Object.entries(state.forceUpdates||{}).flatMap(([id,c])=>(c.inbox||[]).map(o=>({...o,id}))).sort((a,b)=>a.time-b.time)
- return `<div class="page-head"><small class="kicker">Панель ГМа · ${period(state.world)}</small><h1>Военные заявки · ${rows.length}</h1><a href="#gm">← Панель ГМа</a></div>
- <section class="panel"><h2>Все государства игроков</h2><p>Заявки появляются после отправки. Отозванные остаются только в истории страны.</p>
- ${rows.map(o=>`<div class="f-order"><div class="f-split"><b>${esc(state.cards[o.id].name)}</b><small>${esc(o.period)}</small></div>
- <h3>${esc(o.title)} · ${o.price} ПО</h3><p>${esc(o.target)}</p><a href="#forces/${o.id}/orders/${o.order}">Открыть и рассмотреть →</a></div>`).join('')||'<p>Новых заявок нет.</p>'}
- </section>`
-}
-
 export function sidebar(state,people,section){
  const w=state.world,isGM=state.role==='gm',player=people.find(c=>c.id===state.country)
  const nav=(href,icon,name,active)=>`<a href="${href}" ${active?'class="here" aria-current="page"':''}>${svg(icon)}${name}</a>`
@@ -24,30 +14,26 @@ export function sidebar(state,people,section){
  <div class="rail-date"><b>${w.year} год</b><span>${period(w).split(' ')[0]} квартал · ${phases[w.phase]}</span><div class="season">${[1,2,3,4].map(i=>`<i class="${i<=w.quarter?'lit':''}"></i>`).join('')}</div></div>
  <nav class="rail-links" aria-label="Основные разделы">
  ${nav('#home','home','Главная',section==='home')}
- ${state.role!=='guest'?nav(isGM?'#card/8':'#card','my',isGM?'Карточки стран':'Моя страна',['card','forces'].includes(section)):''}${nav('#wall','article','Игровые посты',['wall','verdict','editor','preview'].includes(section))}
+ ${state.role!=='guest'?nav(isGM?'#card/8':'#card','my',isGM?'Карточки стран':'Моя страна',['card','forces'].includes(section)):''}${nav('#wall','article','Игровые посты',section==='wall')}
  ${nav('#news','events','События',section==='news')}${nav(map,'map','Карта мира')}${nav('#states','states','Государства',section==='states')}
- ${state.role!=='guest'?nav('#economy','calc','Калькулятор',section==='economy'):''}
- ${isGM?nav('#gm','mech','Панель ГМа',section==='gm'&&location.hash!=='#gm/inbox')+nav('#gm/inbox','article','Заявки · <span id="inboxCount">'+totalRequests(state)+'</span>',location.hash==='#gm/inbox'):''}
+ ${isGM?nav('#economy','calc','Калькулятор',section==='economy'):''}
+ ${isGM?nav('#gm','mech','Панель ГМа',section==='gm'):''}
  <a class="rail-label" href="/KhatumGames/atlas.html#wiki/guide">Вики <span>↗</span></a>
  ${nav(lore,'lore','Лор мира')}${nav(rules,'wiki','Механики')}${nav('/KhatumGames/atlas.html#gallery','gallery','Галерея')}
  </nav>
- <div class="rail-bottom"><div class="identity">${player?`<strong><img class="flag" src="${player.flag}" alt="">${player.name}</strong>`:isGM?'<strong>Главный администратор</strong>':''}
- ${state.readOnly?'<small>Вход временно закрыт</small>':state.role==='guest'?'<button data-login="player" class="primary">Войти на сайт</button>':'<button id="leave">Выйти</button>'}</div>
+ <div class="rail-bottom"><div class="identity">${player?`<strong><img class="flag" src="${player.flag}" alt="">${esc(player.name)}</strong>`:isGM?'<strong>Главный администратор</strong>':''}
+ ${state.role==='guest'?'<button data-login="player" class="primary">Войти на сайт</button>':'<button id="leave">Выйти</button>'}</div>
  <div class="rail-contacts">${contact(w.chat,'Беседа ВК','article')}${contact(w.group,'Группа ВК','blocs')}</div>
  <a href="/KhatumGames/atlas.html#about" class="credits">Проект создан<br><strong>${esc(w.author)}</strong></a></div>`
 }
 function welcome(state,people){
- if(state.readOnly)return `<section class="greeting" id="greeting"><small>Гостевой доступ</small><h2>Добро пожаловать</h2>
- <a class="primary" href="#news">${svg('events')}Сводка событий →</a>
- <a href="#states">${svg('states')}Государства →</a>
- <small>Вход игроков и ГМа временно закрыт</small></section>`
  if(state.role==='guest')return `<section class="greeting" id="greeting"><small>Вход на сайт</small><h2>Добро пожаловать</h2>
  <button class="primary" data-login="player">${svg('my')}Войти как игрок <span>→</span></button>
  <button data-login="gm">${svg('mech')}Войти как ГМ <span>→</span></button>
- <small>Просмотр доступен без входа</small></section>`
- if(state.role==='gm')return `<section class="greeting"><small>Главный администратор</small><h2>Режим ГМа</h2><a href="#gm/event" class="primary">Создать событие →</a><a href="#wall/pending">На рассмотрении · ${state.posts.filter(p=>!p.verdict).length}</a></section>`
+ <small>${state.readOnly&&!state.gameOrigin?'Сервер входа ещё не подключён':'Просмотр доступен без входа'}</small></section>`
+ if(state.role==='gm')return `<section class="greeting"><small>Главный администратор</small><h2>Режим ГМа</h2><a href="#gm/event" class="primary">Создать событие →</a><a href="#card/8">Карточки стран →</a></section>`
  const c=people.find(x=>x.id===state.country)
- return `<section class="greeting"><small>Вы играете за государство</small><h2><img class="flag" src="${c.flag}" alt="">${c.name}</h2><a href="#editor" class="primary">Написать пост →</a><a href="#card">Моя карточка →</a></section>`
+ return `<section class="greeting"><small>Вы играете за государство</small><h2><img class="flag" src="${c.flag}" alt="">${esc(c.name)}</h2><a class="primary" href="#card">Моя карточка →</a>${state.world.group?`<a href="${esc(state.world.group)}" target="_blank" rel="noopener noreferrer">Стена игры в ВК ↗</a>`:''}</section>`
 }
 const art=(item,i)=>item.image?artwork(item.image):'/KhatumGames/assets/site/'+['c03f499ae93d7d98','6a6c53d84b73a6b9','7984f4aa0de16a58','b037dd21e215993d'][i%4]+'.jpg'
 const teaser=(x,i)=>`<a class="teaser" href="${x.href||'#news/'+x.id}">
@@ -83,10 +69,10 @@ export function home(state,people,directory=[]){
  ${condition(state,people)}
  <section class="panel briefing">${badge('chronology','Сводка событий',`<small>${brief?esc(brief.period):period(w)}</small>`)}
  ${brief?`<h3>${esc(brief.title)}</h3><p class="clip">${esc(brief.lead||brief.text)}</p><a href="#news/${brief.id}">Читать сводку →</a>`:
- `<h3>${phases[w.phase]} · ${period(w)}</h3><p>Сводка ГМа за текущий ход ещё не опубликована. Сначала игроки описывают решения государств, затем ГМ выносит вердикты и подводит итоги квартала.</p><a href="/KhatumGames/atlas.html#wiki/mech/quarter/turn">Как проходит ход →</a>`}</section>
+ `<h3>${phases[w.phase]} · ${period(w)}</h3><p>Сводка ГМа за текущий ход ещё не опубликована. Сначала игроки описывают решения государств на стене ВК, затем ГМ выносит вердикты и подводит итоги квартала.</p><a href="/KhatumGames/atlas.html#wiki/mech/quarter/turn">Как проходит ход →</a>`}</section>
  <section class="panel last-posts">${badge('article','Игровые посты','<a href="#wall">Ко всем →</a>')}
- ${state.posts.length?state.posts.slice(0,3).map(p=>{const c=people.find(x=>x.id===p.country);return `<a class="post-link" href="#wall/${p.id}"><img class="flag" src="${c.flag}" alt=""><div><small>${c.name}</small><strong>${esc(p.title)}</strong></div></a>`}).join(''):
- `<p>Пока нет постов. Первый опубликованный ход появится здесь.</p>${state.role==='player'?'<a href="#editor">Написать пост →</a>':'<a href="#states">Государства игроков →</a>'}`}</section></div></div>`
+ ${state.posts.length?state.posts.slice(0,3).map(p=>{const c=people.find(x=>x.id===p.country);return `<a class="post-link" href="#wall/${p.id}"><img class="flag" src="${c.flag}" alt=""><div><small>${esc(c.name)}</small><strong>${esc(p.title)}</strong></div></a>`}).join(''):
+ `<p>Пока нет постов. Первый опубликованный ход появится здесь.</p><a href="#states">Государства игроков →</a>`}</section></div></div>`
 }
 export function news(state,id){
  const gm=state.role==='gm',selected=state.events.find(x=>x.id===id)
@@ -112,8 +98,15 @@ export function spotRow(x={}){
  return `<div class="spot-row" data-previous="${esc(x.name||'')}"><label>Название<input class="place" required maxlength="100" value="${esc(x.name)}"></label><label>Что происходит<input class="situation" maxlength="240" value="${esc(x.note)}"></label><button type="button" class="erase" aria-label="Убрать точку">×</button></div>`
 }
 const options=(all,index)=>all.map((x,i)=>`<option value="${i}" ${i===index?'selected':''}>${x}</option>`).join('')
-export function admin(state,mode='event',id){
- if(mode==='inbox')return inbox(state)
+export function mediaInfo(x){
+ if(!x)return ''
+ return `<p>Период ${esc(x.period)} · WebP до 200 КБ</p>
+  <div class="line"><span>Проверено на GitHub</span><b>${x.stored} · ${(x.bytes/1000000).toFixed(2)} МБ</b></div>
+  <div class="line"><span>Ожидают переноса</span><b>${x.pending}</b></div>
+  <p>Архивы · ${x.archives.length?x.archives.map(esc).join(', '):'завершённых десятилетий пока нет'}</p>
+  <small>${!x.connected?'Локальная проверка. Удалённое хранилище отключено.':x.issue?esc(x.issue):x.lastCheck?'Последняя проверка · '+new Date(x.lastCheck).toLocaleString('ru-RU'):'Ожидается первая проверка GitHub.'}</small>`
+}
+export function admin(state,mode='event',id,people=[]){
  const w=state.world,old=state.events.find(x=>x.id===id),summary=mode==='summary'
  const deadline=w.deadline?new Date(Date.parse(w.deadline)-new Date(w.deadline).getTimezoneOffset()*60000).toISOString().slice(0,16):''
  return `<div class="page-head"><small class="kicker">${period(w)} · ${phases[w.phase]}</small><h1>Панель ГМа</h1></div>
@@ -137,15 +130,29 @@ export function admin(state,mode='event',id){
  <label>Заголовок<input name="title" maxlength="160" required value="${esc(old?.title)}"></label>
  ${old?.blocks?'<p>Иллюстрации привязаны к абзацам. Сохраните двойные переносы между ними при правке текста.</p>':''}
  <label>Текст<textarea name="text" rows="9" maxlength="60000" required>${esc(old?.text)}</textarea></label>
- <label>Обложка · JPEG, PNG или WebP до 8 МБ<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
+ <label>Обложка · JPEG, PNG или WebP до 10 МБ<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
  ${old?.image?'<label><input type="checkbox" name="remove"> Убрать прежнюю обложку</label>':''}`}
  <div class="buttons"><button type="submit" class="primary">${['world','links'].includes(mode)||old?'Сохранить':summary?'Опубликовать сводку':'Опубликовать событие'}</button><a href="#home">Отмена</a></div>
  ${old?`<button type="button" class="danger" data-remove="news" data-id="${old.id}">Удалить публикацию</button>`:''}
  <p role="alert" id="adminError"></p></form>
- <div><section class="panel"><h2>Государства</h2><p>Проверяйте показатели, читайте записки игроков и выносите вердикты.</p><a href="#card/8">Карточки стран →</a></section>
- <section class="panel"><h2>Заявки вооружённых сил</h2><a href="#gm/inbox">Общая очередь · ${totalRequests(state)} →</a>${Object.entries(state.forceUpdates||{}).filter(([,v])=>v.pending).map(([id,v])=>`<a class="post-link" href="#forces/${id}/orders">${esc(state.cards[id].name)} · ${v.pending} →</a>`).join("")||"<p>Все заявки рассмотрены.</p>"}<a href="#forces/8">Состав войск →</a></section>
- <section class="panel"><h2>Вердикты</h2><p>Ожидают рассмотрения · ${state.posts.filter(p=>!p.verdict).length}</p><a href="#wall/pending">К постам игроков →</a></section>
- <section class="panel"><h2>Публикации ГМа</h2><button type="button" data-manage="new">Добавить пост за страну</button>${state.events.slice(0,5).map(x=>`<a class="post-link" href="#gm/${x.kind}/${x.id}">${esc(x.title)} ↗</a>`).join('')||'<p>Публикаций пока нет.</p>'}<a href="#news">Все события →</a></section></div></div>`
+ <div>${state.accessControl?`<section class="panel"><h2>Доступ игроков</h2>
+ <p>Пароли назначены для <b id="assignedCount">${state.accessControl.assigned.length}</b> из ${people.length} государств.</p>
+ <form id="setAccess"><label>Государство<select name="country" required><option value="">Выберите государство</option>${people.map(c=>`<option value="${c.id}">${esc(c.name)}${state.accessControl.assigned.includes(c.id)?' · назначен':''}</option>`).join('')}</select></label>
+ <label>Новый пароль<input name="password" type="password" minlength="15" maxlength="128" required autocomplete="new-password"></label>
+ <label>Повторите пароль<input name="repeat" type="password" required autocomplete="new-password"></label>
+ <p>От 15 до 128 символов. Смена пароля завершит открытые сеансы игрока.</p>
+ <button class="primary" type="submit">Назначить пароль</button><p role="status" id="accessMessage"></p></form></section>
+ <section class="panel"><h2>Изображения публикаций</h2>
+ <div id="mediaStats">${mediaInfo(state.accessControl.media)}</div>
+ <p>В архив попадают только опубликованные иллюстрации. Перенос выполняется по расписанию.</p>
+ <button type="button" id="mediaCheck" ${state.accessControl.media?.connected?'':'disabled'}>Проверить копии на GitHub</button></section>
+ <section class="panel"><h2>Копия мира</h2><button id="backupNow" type="button">Скачать текущую базу</button>
+ <p>Занято данными на момент обновления страницы — ${state.accessControl.used} МиБ. При ${state.accessControl.limit} МиБ загрузка новых иллюстраций приостановится. Текстовые ходы останутся доступны.</p>
+ <p>Перед открытием нового квартала создаётся копия. Сохраните её на компьютере до следующей смены квартала.</p>
+ <a href="/api/backup/before-turn" download>Последняя копия перед сменой квартала ↓</a></section>`:''}
+ <section class="panel"><h2>Государства</h2><p>Сверяйте показатели с итогами из ВК и вносите изменения вручную.</p><a href="#card/8">Карточки стран →</a></section>
+ <section class="panel"><h2>Вооружённые силы</h2><p>Обновите численность по классам, оснащение и показатели отдельных соединений.</p><a href="#forces/8/land">Состав войск →</a></section>
+ <section class="panel"><h2>Публикации ГМа</h2><button type="button" data-manage="new">Добавить публикацию из ВК</button>${state.events.slice(0,5).map(x=>`<a class="post-link" href="#gm/${x.kind}/${x.id}">${esc(x.title)} ↗</a>`).join('')||'<p>Публикаций пока нет.</p>'}<a href="#news">Все события →</a></section></div></div>`
 }
 export async function saveAdmin(form,state,api,sendImage){
  const data=Object.fromEntries(new FormData(form)),kind=form.dataset.mode,id=form.dataset.id
@@ -153,7 +160,7 @@ export async function saveAdmin(form,state,api,sendImage){
   const values=kind==='links'?data:{year:+data.year,quarter:+data.quarter+1,phase:+data.phase,tension:+data.tension,
    deadline:data.deadline?new Date(data.deadline).toISOString():'',
    spots:[...form.querySelectorAll('.spot-row')].map(r=>({previous:r.dataset.previous,name:r.querySelector('.place').value,note:r.querySelector('.situation').value}))}
-  await api('/world',{...state.world,...values})
+  return api('/world',{...state.world,...values})
  }else{
   const image=data.image.size?await sendImage(data.image):data.remove?'':state.events.find(x=>x.id===id)?.image
   await api('/news',{id,kind,title:data.title,text:data.text,image})
