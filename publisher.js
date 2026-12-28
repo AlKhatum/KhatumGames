@@ -58,7 +58,7 @@ function editPost(old,people,api){
  })
 }
 function bindPublishing(root,state,people,api){
- if(state.role!=='gm')return
+ if(state.role!=='gm'||state.readOnly)return
  root.addEventListener('click',event=>{
   const btn=event.target.closest('button')
   if(!btn)return
@@ -157,7 +157,7 @@ function mount(node,item,picture){
  }
 }
 async function publisher({state,api,notify}){
- const gm=state.role==='gm',items=new Map((await api('/content')).map(x=>[x.key,x]))
+ const gm=state.role==='gm'&&!state.readOnly,items=new Map((await api('/content')).map(x=>[x.key,x]))
  const doc=document.body,rail=el('rail')
  const active=()=>doc.classList.contains('content-edit')
  const available=node=>!node.closest(excluded)&&node.closest('#root,#rail,.page.active,#welcome')

@@ -24,7 +24,7 @@ function archivePost(p){
  ${p.blocks.map(b=>b.kind==='text'?pretty(b.value):`<figure><a href="${imgUrl(b)}" target="_blank" rel="noopener"><img src="${imgUrl(b)}" alt="${esc(b.caption||p.title)}" loading="lazy"></a>${b.caption?'<figcaption>'+esc(b.caption)+'</figcaption>':''}</figure>`).join('')}
  ${quote?`<section class="answer"><h3>Вердикт ГМа</h3>${pretty(quote)}<div class="issue-links">${(p.references||[]).map(r=>vkLink(r.url,'Ответ №'+r.id)).join('')}</div></section>`:''}
  <div class="buttons"><a href="#wall">← К стене</a>${firstTurn(p)?'<a href="#news/2200-q1">Сводка первого хода →</a>':''}
- ${state.role==='gm'?`<a href="#card/${p.country}">Карточка</a><button type="button" data-manage="${p.id}">Изменить</button><button type="button" class="danger" data-remove="post" data-id="${p.id}">Удалить</button>`:''}</div></article>`
+ ${state.role==='gm'&&!state.readOnly?`<a href="#card/${p.country}">Карточка</a><button type="button" data-manage="${p.id}">Изменить</button><button type="button" class="danger" data-remove="post" data-id="${p.id}">Удалить</button>`:''}</div></article>`
 }
 function archiveMenu(list,id){
  const countries=[...new Set(list.map(p=>p.country))].sort((a,b)=>country(a).name.localeCompare(country(b).name,'ru'))
@@ -40,7 +40,7 @@ function render(section,id=''){
  const tools=`<section class="panel"><h2>Стена игры в ВК</h2>
  <p>Публикуйте ходы и читайте ответы ГМа в сообществе игры. Здесь хранится архив.</p>
  ${vk?`<a class="primary" href="${esc(vk)}" target="_blank" rel="noopener noreferrer">Открыть ВК ↗</a>`:''}
- ${state.role==='gm'?'<div class="buttons"><button type="button" data-manage="new">Добавить в архив</button></div>':''}</section>`
+ ${state.role==='gm'&&!state.readOnly?'<div class="buttons"><button type="button" data-manage="new">Добавить в архив</button></div>':''}</section>`
  return (chosen?'':head('Игровые посты','Архив ВК · '+list.length,'Решения государств и вердикты ГМа.'))+
  `<div class="wall-grid"><div>${chosen?archivePost(chosen):visible.length?visible.map(previewPost).join(''):'<section class="panel blank-wall"><h2>В архиве пока нет публикаций</h2><a href="#wall">Все государства</a></section>'}</div>
  <div>${tools}${archiveMenu(list,id)}</div></div>`

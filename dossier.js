@@ -110,13 +110,13 @@ function dossier(state,directory,id){
  const posts=state.posts.filter(p=>p.country===c.id)
  const own=posts.filter(p=>p.period===period(state.world))
  return `<div class="dossier">
- <div class="card-context"><span class="kicker">${gm?'Карточки государств · ГМ':'Личная карточка'} · ${period(state.world)} · ${phases[state.world.phase]}</span>
+ <div class="card-context"><span class="kicker">${gm?(state.readOnly?'Карточки государств · ГМ · Только чтение':'Карточки государств · ГМ'):'Личная карточка'} · ${period(state.world)} · ${phases[state.world.phase]}</span>
  ${gm?`<select id="chooseCard" aria-label="Государство">${[true,false].map(active=>`<optgroup label="${active?'Игроки':'Остальные страны'}">${directory.filter(x=>x.active===active).sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(x=>`<option value="${x.id}" ${c.id===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>`:'<small>Только для чтения · вы и ГМ</small>'}</div>
  <section class="country-banner"><div class="country-emblem">${flag(country)}</div><div><h1>${esc(c.name)}</h1><p>${esc([c.capital,c.form,c.regime].filter(Boolean).join(' · '))}</p><small>${esc([c.leader,c.vector].filter(Boolean).join(' · '))}</small></div>
- <div class="card-actions">${gm?`<a class="primary" href="#card/${c.id}/edit" id="openFields">Изменить показатели</a>`:''}
+ <div class="card-actions">${gm&&!state.readOnly?`<a class="primary" href="#card/${c.id}/edit" id="openFields">Изменить показатели</a>`:''}
  <a href="${linkTo(country)}">${country.onMap?'Открыть карту':'Открыть статью'} ↗</a></div></section>
  ${!c.checked?'<div class="check-pending">Ожидает сверки с ВК · I квартал прошёл на стене группы. Сейчас действуют предложенные стартовые значения II квартала с правками ГМа.</div>':'<div class="check-pending verified">ГМ сверил итоги I квартала с ВК.</div>'}
- ${gm&&location.hash.endsWith('/edit')?`<form id="cardForm" class="panel"><h2>Открытые сведения</h2>
+ ${gm&&!state.readOnly&&location.hash.endsWith('/edit')?`<form id="cardForm" class="panel"><h2>Открытые сведения</h2>
  <div class="edit-grid"><label>Название государства<input id="publicName" required maxlength="150" value="${esc(c.name)}"></label>
  <label>Флаг<input id="publicFlag" type="file" accept="image/png,image/webp,image/jpeg"></label>
  ${country.active?'':`<label>Зависимость · пусто для суверенной страны<input id="publicTerritory" maxlength="100" value="${esc(country.territory)}"></label>`}

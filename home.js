@@ -16,8 +16,8 @@ export function sidebar(state,people,section){
  ${nav('#home','home','Главная',section==='home')}
  ${state.role!=='guest'?nav(isGM?'#card/8':'#card','my',isGM?'Карточки стран':'Моя страна',['card','forces'].includes(section)):''}${nav('#wall','article','Игровые посты',section==='wall')}
  ${nav('#news','events','События',section==='news')}${nav(map,'map','Карта мира')}${nav('#states','states','Государства',section==='states')}
- ${isGM?nav('#economy','calc','Калькулятор',section==='economy'):''}
- ${isGM?nav('#gm','mech','Панель ГМа',section==='gm'):''}
+ ${isGM&&!state.readOnly?nav('#economy','calc','Калькулятор',section==='economy'):''}
+ ${isGM&&!state.readOnly?nav('#gm','mech','Панель ГМа',section==='gm'):''}
  <a class="rail-label" href="/KhatumGames/atlas.html#wiki/guide">Вики <span>↗</span></a>
  ${nav(lore,'lore','Лор мира')}${nav(rules,'wiki','Механики')}${nav('/KhatumGames/atlas.html#gallery','gallery','Галерея')}
  </nav>
@@ -30,7 +30,8 @@ function welcome(state,people){
  if(state.role==='guest')return `<section class="greeting" id="greeting"><small>Вход на сайт</small><h2>Добро пожаловать</h2>
  <button class="primary" data-login="player">${svg('my')}Войти как игрок <span>→</span></button>
  <button data-login="gm">${svg('mech')}Войти как ГМ <span>→</span></button>
- <small>${state.readOnly&&!state.gameOrigin?'Сервер входа ещё не подключён':'Просмотр доступен без входа'}</small></section>`
+ <small>${state.readOnly?'Личные карточки открываются по паролю':'Просмотр доступен без входа'}</small></section>`
+ if(state.role==='gm'&&state.readOnly)return `<section class="greeting"><small>Главный администратор</small><h2>Карточки стран</h2><a class="primary" href="#card/8">Открыть справочник →</a><a href="#forces/8/land">Состав войск →</a><small>Редактирование доступно на компьютере ГМа.</small></section>`
  if(state.role==='gm')return `<section class="greeting"><small>Главный администратор</small><h2>Режим ГМа</h2><a href="#gm/event" class="primary">Создать событие →</a><a href="#card/8">Карточки стран →</a></section>`
  const c=people.find(x=>x.id===state.country)
  return `<section class="greeting"><small>Вы играете за государство</small><h2><img class="flag" src="${c.flag}" alt="">${esc(c.name)}</h2><a class="primary" href="#card">Моя карточка →</a>${state.world.group?`<a href="${esc(state.world.group)}" target="_blank" rel="noopener noreferrer">Стена игры в ВК ↗</a>`:''}</section>`
@@ -75,7 +76,7 @@ export function home(state,people,directory=[]){
  `<p>Пока нет постов. Первый опубликованный ход появится здесь.</p><a href="#states">Государства игроков →</a>`}</section></div></div>`
 }
 export function news(state,id){
- const gm=state.role==='gm',selected=state.events.find(x=>x.id===id)
+ const gm=state.role==='gm'&&!state.readOnly,selected=state.events.find(x=>x.id===id)
  const entries=selected?[selected]:state.events
  return `<div class="page-head"><small class="kicker">Хроника мира · ${esc(selected?.period||period(state.world))}</small><h1>${selected?nameOf(selected):'События и сводки'}</h1>
  <div class="buttons">${selected?'<a href="#news">← Все события</a>':''}${gm?'<a class="primary" href="#gm/event">Добавить событие</a><a href="#gm/summary">Написать сводку</a>':''}</div></div>
@@ -85,7 +86,7 @@ export function news(state,id){
 export function spots(state){
  return `<div class="page-head"><small class="kicker">Состояние мира</small><h1>Горячие точки</h1></div><section class="panel">
  ${state.world.spots.map((x,i)=>`<h3>${esc(x.name)}</h3><p>${esc(x.note)}</p><a href="/KhatumGames/atlas.html?conflict=${i}#map/earth/flat">На карте →</a>`).join('')||'<p>На этот ход ГМ не отметил горячих точек.</p>'}
- <div class="buttons"><a class="primary" href="${map}">Открыть карту</a>${state.role==='gm'?'<a href="#gm/world">Редактировать</a>':''}</div></section>`
+ <div class="buttons"><a class="primary" href="${map}">Открыть карту</a>${state.role==='gm'&&!state.readOnly?'<a href="#gm/world">Редактировать</a>':''}</div></section>`
 }
 export function clock(w){
  const el=document.getElementById('clock')

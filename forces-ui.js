@@ -96,7 +96,7 @@ function composition(f,branch){
  </details>`
 }
 async function forcesScreen({host,state,api,notify,refresh,id,section,directory}){
- const gm=state.role==='gm'
+ const gm=state.role==='gm',canEdit=gm&&!state.readOnly
  id=id||state.country||'8'
  if(!state.cards[id]||state.cards[id].archived){host.textContent='Доступно владельцу действующего государства и ГМу.';return}
  let f,filter='',unitId='',busy=false,group=''
@@ -106,7 +106,7 @@ async function forcesScreen({host,state,api,notify,refresh,id,section,directory}
  const visible=()=>f.units.filter(u=>u.branch===tab&&(!filter||(tab==='land'?u.type===filter:u.parts.some(p=>p.type===filter)))&&(!group||u.group===group))
  function unitsPanel(){
   const units=f.units.filter(u=>u.branch===tab)
-  const edit=gm?composition(f,tab):''
+  const edit=canEdit?composition(f,tab):''
   if(!units.length)return edit+'<section class="panel"><p>У государства пока нет формирований этого рода войск.</p></section>'
   const shown=visible(),u=shown.find(x=>x.id===unitId)||shown[0]
   unitId=u?.id||''
@@ -117,7 +117,7 @@ async function forcesScreen({host,state,api,notify,refresh,id,section,directory}
   <select id="formation" aria-label="Соединение">${options(shown.map(x=>[x.id,unitLabel(x)]),unitId)}</select>
   <div><button data-do="prev" aria-label="Предыдущее соединение" ${shown.length<2?'disabled':''}>‹</button><button data-do="next" aria-label="Следующее соединение" ${shown.length<2?'disabled':''}>›</button></div></div>
   ${shown.length>1?comparison(shown):""}
-  ${u?detail(u,f,gm):'<p>В этой армии нет соединений выбранного типа. Снимите фильтр или выберите другую армию.</p>'}</section></div>`
+  ${u?detail(u,f,canEdit):'<p>В этой армии нет соединений выбранного типа. Снимите фильтр или выберите другую армию.</p>'}</section></div>`
  }
  function paint(){
   const flag=directory.find(c=>c.id===id)?.flag
@@ -127,7 +127,7 @@ async function forcesScreen({host,state,api,notify,refresh,id,section,directory}
   const labels={land:plural(metrics.land,'дивизия','дивизии','дивизий'),sea:plural(metrics.sea,'корабль','корабля','кораблей'),air:plural(metrics.air,'аппарат','аппарата','аппаратов')}
   host.dataset.revision=f.revision
   host.dataset.country=id
-  host.innerHTML=`<div class="f-split f-top"><a href="#card/${id}">← Карточка государства</a><small>${gm?'Режим ГМа':'Только вы и ГМ'} · ${esc(f.period)}</small><button data-do="reload">Обновить</button></div>
+  host.innerHTML=`<div class="f-split f-top"><a href="#card/${id}">← Карточка государства</a><small>${gm?(canEdit?'Режим ГМа':'ГМ · Только чтение'):'Только вы и ГМ'} · ${esc(f.period)}</small><button data-do="reload">Обновить</button></div>
   <div class="f-title">${flag?`<img src="${esc(flag)}" alt="">`:''}<div><small class="kicker">${esc(f.name)}</small><h1>Вооружённые силы</h1></div>
   ${gm?`<select id="forceCountry" aria-label="Государство">${options(directory.filter(x=>!x.archived).sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(x=>[x.id,x.name]),id)}</select>`:''}</div>
   <nav class="f-tabs">${Object.entries(branches).map(([k,v])=>`<a href="#forces/${id}/${k}" ${k===tab?'aria-current="page"':''}>${badge(k)}<span>${v}<strong>${n(metrics[k])} <small>${labels[k]}</small></strong></span></a>`).join('')}</nav>
@@ -152,7 +152,7 @@ async function forcesScreen({host,state,api,notify,refresh,id,section,directory}
   if(t.id==='army'){group=t.value;unitId='';paint()}
  })
  host.addEventListener('input',e=>{
-  if(!gm||!e.target.matches('[data-count]'))return
+  if(!canEdit||!e.target.matches('[data-count]'))return
   const fields=[...host.querySelectorAll('[data-count]')]
   const valid=fields.every(t=>t.validity.valid)
   query('#f-sum').textContent=valid?n(sum(fields,t=>t.valueAsNumber)):'—'
@@ -169,7 +169,7 @@ async function forcesScreen({host,state,api,notify,refresh,id,section,directory}
    unitId=xs[(xs.findIndex(x=>x.id===unitId)+xs.length+(action==='next'?1:-1))%xs.length].id
    paint();return
   }
-  if(action!=='reload'&&(!gm||!['stats','composition'].includes(action)))return
+  if(action!=='reload'&&(!canEdit||!['stats','composition'].includes(action)))return
   try{
    busy=true;b.disabled=true
    if(action==='reload'){await refresh();await load();return}

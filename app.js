@@ -169,7 +169,7 @@ function render(keep=false){
  if(['card','forces'].includes(section)&&state.role==='guest'){
   section='home';history.replaceState(null,'','#home')
  }
- if(['gm','economy'].includes(section)&&state.role!=='gm'){
+ if(['gm','economy'].includes(section)&&(state.role!=='gm'||state.readOnly)){
   section='home';history.replaceState(null,'','#home')
  }
  if(section==='gm'&&id==='inbox'){id=undefined;history.replaceState(null,'','#gm')}

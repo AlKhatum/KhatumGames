@@ -2,7 +2,7 @@ import {esc} from './shared.js'
 function conflictLayer(session,api){
  const map=window.KGMap
  if(!map?.battlefield)return
- const tools=map.battlefield,gm=session.role==='gm'
+ const tools=map.battlefield,gm=session.role==='gm'&&!session.readOnly
  const by=id=>document.getElementById(id)
  const frame=by('mapFrame'),layer=by('conflictsLayer'),viewport=by('viewport')
  const toggle=document.createElement('button'),panel=document.createElement('div')
