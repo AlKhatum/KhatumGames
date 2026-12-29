@@ -1,5 +1,5 @@
 import {forcesScreen} from './forces-ui.js'
-import {catalogue,dossier,bindDossier,previewEdit,showCardFiles} from './dossier.js'
+import {catalogue,dossier,bindDossier,previewEdit,showCardFiles} from './dossier.js?v=86f5ec73b0cc'
 import {publisher,bindPublishing} from './publisher.js'
 import {api,connectNavigation} from './navigation.js'
 import {makeWall} from './wall.js'

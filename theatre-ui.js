@@ -245,9 +245,12 @@ function conflictLayer(session,api){
    else requestAnimationFrame(()=>requestAnimationFrame(()=>focus(province,selectedFront())))
   }
  })
- const direct=new URLSearchParams(location.search).get('conflict')
+ const params=new URLSearchParams(location.search),direct=params.get('conflict')
+ const fromCard=location.hash.startsWith('#map/earth/globe')&&(params.has('satellite')||params.has('fleet'))
  if(location.hash.startsWith('#map')&&(direct!==null||visible())){
-  start().then(()=>{if(direct==='all')choose(-1);else if(direct!==null&&fronts[+direct])choose(+direct)}).catch(e=>tip(e.message))
+  // Keep the conflict markers, but let the satellite panel own the initial selection.
+  if(fromCard&&direct===null)map.ready().then(refresh).catch(e=>tip(e.message))
+  else start().then(()=>{if(direct==='all')choose(-1);else if(direct!==null&&fronts[+direct])choose(+direct)}).catch(e=>tip(e.message))
  }
 }
 
