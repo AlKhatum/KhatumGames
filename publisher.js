@@ -170,7 +170,7 @@ async function publisher({state,api,notify}){
  async function openMap(preferred){
   if(!gm||loadingMap||el('worldLayer'))return false
   if(window.KGMap?.painter?.active&&window.KGMap.dirty){
-   notify('Сначала сохраните границы или отмените правки на карте.')
+   notify('Сначала сохраните или отмените правки на карте.')
    return false
   }
   loadingMap=true
@@ -303,7 +303,7 @@ async function mapEditor(api,target){
    }
    if(!Object.keys(values).length&&!data.picture?.size)throw Error('Измените хотя бы одно поле.')
   }
-  await api('/object',{layer:data.layer,id:data.id,values,reset,image:reset?'':await upload(api,data.picture)})
+  await api('/object',{layer:data.layer,id:data.id,base:map.updated,values,reset,image:reset?'':await upload(api,data.picture)})
   location.reload()
  })
  d.classList.add('atlas-editor')
@@ -317,7 +317,12 @@ async function mapEditor(api,target){
    d.close()
    el('openPainter').dispatchEvent(new CustomEvent('paint',{detail:country}))
   }
-  d.querySelector('.map-picker').before(draw)
+  const places=document.createElement('button')
+  places.type='button'
+  places.className='atlas-edit'
+  places.textContent='Города и надписи на карте'
+  places.onclick=()=>{d.close();el('editPlaces').click()}
+  d.querySelector('.map-picker').before(draw,places)
  }
  const layer=el('worldLayer'),entity=el('worldEntity'),query=el('worldSearch'),fields=el('worldFields'),reset=el('worldReset')
  const save=d.querySelector('button[type="submit"]')

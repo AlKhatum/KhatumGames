@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>window.atlasData=fetch("data/map.json",{cache:"no-cache",priority:"high"}).then(r=>r.ok?r.json():null).catch(()=>null)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Beyond Earth — Вики</title>
+<title>Beyond Earth — Вики</title><link rel="modulepreload" href="/KhatumGames/navigation.js?v=41d0a914a1c7"><link rel="modulepreload" href="/KhatumGames/home.js?v=9c22978daa21"><link rel="modulepreload" href="/KhatumGames/publisher.js?v=436bcfa3940c"><link rel="preload" href="/KhatumGames/countries.json" as="fetch" crossorigin>
 <meta name="description" content="Khatum Games — вики мира после Великого Потопа: интерактивная карта, глобус, Луна и лор.">
 <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
 
@@ -14,23 +14,22 @@
 <link rel="stylesheet" href="css/ui.css?v=20261118b">
 <link rel="stylesheet" href="css/beyond.css?v=6">
 <link rel="stylesheet" href="css/calc.css?v=7">
-<script>window.KGConflictLayer=true</script><script src="/KhatumGames/markers.js"></script><link rel="stylesheet" href="/KhatumGames/fonts.css"><link rel="stylesheet" href="/KhatumGames/home.css?v=da8af1dfce3f"><link rel="stylesheet" href="/KhatumGames/atlas.css?v=401c44519d17"><link rel="stylesheet" href="/KhatumGames/dossier.css?v=1e25427f1c7a"><link rel="stylesheet" href="/KhatumGames/archive.css"><script type="module" src="/KhatumGames/atlas-ui.js?v=311bf14f3336"></script><style>#gmBar,.sound-box{display:none!important}</style><style>#standby:not([hidden]) {
+<script>window.KGConflictLayer=true</script><script src="/KhatumGames/markers.js"></script><link rel="stylesheet" href="/KhatumGames/fonts.css"><link rel="stylesheet" href="/KhatumGames/home.css?v=da8af1dfce3f"><link rel="stylesheet" href="/KhatumGames/atlas.css?v=7673f3432100"><link rel="stylesheet" href="/KhatumGames/dossier.css?v=1e25427f1c7a"><link rel="stylesheet" href="/KhatumGames/archive.css"><script type="module" src="/KhatumGames/atlas-ui.js?v=e90187b39739"></script><style>#gmBar,.sound-box{display:none!important}</style><style>#standby:not([hidden]) {
   position: fixed;
   inset: 0;
   z-index: 2147483647;
   display: grid;
   place-items: center;
   background: radial-gradient(ellipse at center, #103045 0%, #091625 43%, #050a14 80%);
-  transition: opacity .2s ease-out;
   touch-action: none;
 }
-#standby.leaving { opacity: 0; pointer-events: none }
 html:has(#standby:not([hidden])) { overflow: hidden }
 #standby .standby-frame {
   position: relative;
-  width: min(498px, 82vw, 78vh);
-  width: min(498px, 82vw, 78dvh);
-  aspect-ratio: 498 / 374;
+  width: min(640px, 84vw, 130vh);
+  width: min(640px, 84vw, 130svh);
+  aspect-ratio: 800 / 335;
+  background: black;
   box-shadow: 0 0 0 1px #477389, 0 14px 70px #0007;
 }
 #standby .standby-frame::before {
@@ -45,7 +44,7 @@ html:has(#standby:not([hidden])) { overflow: hidden }
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
 }
-#standby img { display: block; width: 100%; height: auto }
+#standby img { display: block; width: 100%; height: 100%; object-fit: contain }
 #standby img[hidden] { display: none }
 #standby span {
   position: absolute;
@@ -55,7 +54,7 @@ html:has(#standby:not([hidden])) { overflow: hidden }
   align-items: center;
   justify-content: center;
   gap: 1em;
-  font: 700 clamp(16px, min(5vw, 6vh), 26px)/1.2 "Jura", sans-serif;
+  font: 700 clamp(16px, min(5vw, 6vh), 26px)/1.2 Arial, Helvetica, sans-serif;
   letter-spacing: .14em;
   color: #e4f8ff;
   white-space: nowrap;
@@ -70,7 +69,7 @@ html:has(#standby:not([hidden])) { overflow: hidden }
 </style></head>
 <body><div id="standby" role="status" hidden>
   <div class="standby-frame">
-    <img width="498" height="374" alt="" fetchpriority="high">
+    <img width="800" height="335" alt="">
     <span lang="en">Please Stand By</span>
   </div>
 </div>
@@ -85,22 +84,16 @@ html:has(#standby:not([hidden])) { overflow: hidden }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return screen.remove()
 
   const image = screen.querySelector('img')
-  const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
-  const ready = new Promise(resolve => addEventListener('world-ready', () => {
+  // Content readiness controls the overlay, even if the GIF is still loading.
+  const fallback = setTimeout(() => screen.remove(), 8000)
+  addEventListener('world-ready', () => {
+    clearTimeout(fallback)
+    screen.remove()
     try { sessionStorage.setItem('world-entered', '1') } catch {}
-    resolve()
-  }, {once: true}))
-  const cycle = new Promise(resolve => {
-    image.onload = () => resolve(wait(1240))  // 31 frames at 25 fps
-    image.onerror = () => { image.hidden = true; resolve() }
-  })
+  }, {once: true})
+  image.onerror = () => { image.hidden = true }
   screen.hidden = false
-  image.src = '/KhatumGames/assets/miyabi-hoshimi.gif'
-  // A slow or failed request must never leave the site behind the overlay.
-  Promise.race([Promise.all([ready, cycle]), wait(8000)]).then(() => {
-    screen.classList.add('leaving')
-    setTimeout(() => screen.remove(), 220)
-  })
+  image.src = '/KhatumGames/assets/ZzzGif14.gif'
 })()
 </script>
 
@@ -384,7 +377,7 @@ html:has(#standby:not([hidden])) { overflow: hidden }
 
         <!-- Инструменты (только ГМ) -->
         <div class="toolbar panel gm-only" id="toolbar">
-          <button data-tool="pan" class="active" title="Выбор и перемещение (V)">✥<span>Выбор</span></button>
+          <button data-tool="pan" class="active" title="Выбор и перемещение городов и надписей (V)">✥<span>Выбор</span></button>
           <button data-tool="brush" title="Кисть: закрасить территорию страной (B)">🖌<span>Кисть</span></button>
           <button data-tool="pencil" title="Карандаш: точная правка границы (P)">✎<span>Карандаш</span></button>
           <button data-tool="eraser" title="Ластик: убрать территорию (E)">⌫<span>Ластик</span></button>
@@ -392,8 +385,8 @@ html:has(#standby:not([hidden])) { overflow: hidden }
           <button data-tool="picker" title="Пипетка: взять страну с карты (I)">⊙<span>Пипетка</span></button>
           <div class="sep"></div>
           <button data-tool="city" title="Добавить город (C)">🏙<span>Город</span></button>
-          <button data-tool="label" title="Добавить подпись (N)">Aa<span>Подпись</span></button>
-          <button data-tool="erase" title="Удалить объект (D)">✕<span>Удалить</span></button>
+          <button data-tool="label" title="Добавить надпись (N)">Aa<span>Надпись</span></button>
+          <button data-tool="erase" title="Удалять города и надписи по клику (D). Del удаляет выбранный объект">✕<span>Удалить</span></button>
           <div class="sep"></div>
           <button id="undoBtn" title="Отменить (Ctrl+Z)">↶<span>Назад</span></button>
           <button id="redoBtn" title="Вернуть (Ctrl+Y)">↷<span>Вперёд</span></button>
@@ -670,15 +663,15 @@ html:has(#standby:not([hidden])) { overflow: hidden }
 <script src="js/geo.js?v=20261115a"></script>
 <script src="js/territory.js?v=20261122o1"></script>
 <script src="js/sats.js?v=20261115e"></script>
-<script src="js/globe.js?v=20261122o1"></script>
+<script src="js/globe.js?v=places1"></script>
 
 <script src="js/wrap.js?v=20261115a"></script>
-<script src="js/map.js?v=paint1"></script>
+<script src="js/map.js?v=places1"></script>
 <script src="js/moon-names.js?v=20261115a"></script>
 <script src="js/moon.js?v=20261122a"></script>
 <script src="js/lore-extra.js?v=2"></script>
 <script src="js/ph-art.js?v=1"></script>
-<script src="/KhatumGames/atlas.js"></script><script src="js/site.js?v=20261124a"></script>
+<script src="/KhatumGames/atlas.js"></script><script src="js/site.js?v=places1"></script>
 <script src="js/mechanics.js?v=14"></script>
 
 

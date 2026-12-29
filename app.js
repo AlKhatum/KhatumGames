@@ -1,14 +1,19 @@
 import {forcesScreen} from './forces-ui.js?v=f1056f233a5e'
 import {catalogue,dossier,bindDossier,previewEdit,showCardFiles} from './dossier.js?v=93b5199ab89c'
-import {publisher,bindPublishing} from './publisher.js?v=b8e135d68733'
-import {api,connectNavigation} from './navigation.js?v=021a5d7cbf35'
+import {publisher,bindPublishing} from './publisher.js?v=436bcfa3940c'
+import {api,connectNavigation} from './navigation.js?v=41d0a914a1c7'
 import {makeWall} from './wall.js?v=14d65722304f'
 import {quarter,foodPlan,fourQuarters} from './food.js'
 import {fundingPlan} from './finance.js'
 import {defaults,esc} from './shared.js'
 import {admin,mediaInfo,saveAdmin,spotRow,sidebar,home,news,spots,clock} from './home.js?v=9c22978daa21'
 const el=id=>document.getElementById(id)
-const root=el('root'),people=await (await fetch('/KhatumGames/countries.json')).json()
+const root=el('root')
+const [people,state,directory]=await Promise.all([
+ fetch('/KhatumGames/countries.json').then(r=>r.json()),
+ api('/state'),
+ fetch('/KhatumGames/directory.json').then(r=>r.json())
+])
 const n=x=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:2})
 const get=id=>people.find(c=>c.id===id)
 const flag=id=>`<img class="flag" alt="" src="${get(id).flag}">`
@@ -106,7 +111,6 @@ async function sendImage(file){
  if(file.size>10*1024*1024)throw Error('Размер изображения не должен превышать 10 МБ.')
  return (await api('/images',file)).id
 }
-const [state,directory]=await Promise.all([api('/state'),fetch('/KhatumGames/directory.json').then(r=>r.json())])
 bindDossier(root,state,api,refresh,notify)
 bindPublishing(root,state,people,api,refresh,notify)
 publisher({state,api,notify})

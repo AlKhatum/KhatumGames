@@ -1030,9 +1030,9 @@
     if (!e.detail) { setEditing(false); return; }
     offerDraft(); renderDesign();
   });
-  load();
+  const siteReady = load();
 
-  window.KGSite = { get data() { return site; }, setVal, applyTexts, sanitize, setEditing, get editing() { return editing; }, publish, imgSlot, IMG_W, IMG_H,
+  window.KGSite = { ready: siteReady, get data() { return site; }, setVal, applyTexts, sanitize, setEditing, get editing() { return editing; }, publish, imgSlot, IMG_W, IMG_H,
     // для дерева Вики и поиска (js/wiki-nav.js)
     tx, icon, specialOf, loreCounts, LORE_ICON, regionsOf, statesOf, livePassport,
     names: { region: r => tx(regionKey(r, "title"), r.title), state: s => tx(stateKey(s, "title"), s.title), union: u => tx(unionKey(u, "name"), u.name) } };

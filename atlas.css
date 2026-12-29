@@ -80,10 +80,32 @@ body>main{width:100%;height:100%;min-width:0}
  #mapFrame:has(#paintDock) .map-title{display:none}
 }
 #paintStatus:not(:empty){padding:6px 10px;background:#071626ed;color:#b0f6e8;border-radius:4px}
-#mapFrame.painting:not(.globe-mode,.moon-mode) :is(#battlePanel,#battleToggle,.map-title,#addProvBtn,#toolbar .sep,#toolbar [data-tool=city],#toolbar [data-tool=label],#toolbar [data-tool=erase]){display:none}
+#mapFrame.painting:not(.globe-mode,.moon-mode) :is(#battlePanel,#battleToggle,.map-title,#addProvBtn){display:none}
+#mapFrame.painting.placing :is(#citiesLayer,#labelsLayer){display:block!important}
+#mapFrame.painting.placing:not(.moving) #citiesLayer{visibility:visible!important}
+#mapFrame.painting.placing #citiesLayer .city{display:inline!important}
+#mapFrame.painting.placing[data-cz="0"] .city .ci{transform:scale(var(--edit-city-scale,1))}
+#mapFrame.painting .tool-pan :is(.lbl-country,.lbl-custom,.city use,.city circle){cursor:move;pointer-events:all}
+#mapFrame.painting .tool-erase :is(.lbl-custom,.city use,.city circle){cursor:not-allowed}
+#mapFrame.painting .tool-pan .lbl-custom{pointer-events:bounding-box}
+#mapFrame.painting .lbl-custom.is-sel{stroke:#021326;fill:#9dfff6!important;text-decoration:underline}
+#mapFrame.painting.moving-place :is(#cityPop,#sizeBar,#stateCard){visibility:hidden}
+#mapFrame.painting #viewport:focus{outline:none}
+#mapFrame.painting #cpDelete{color:#ffb6a8;margin-left:10px}
+#mapFrame.painting #cpDelete:hover,#mapFrame.painting #toolbar [data-tool=erase].active{color:#ffe2dc;background:#53272c;border-color:#da8577}
+#mapFrame.painting #toolbar .sep{flex:none}
+#mapFrame.painting #toolbar [data-tool=city]{font-family:var(--font-body,sans-serif)}
+#mapFrame .g-custom{color:#ffd4ef;text-transform:none}
+#formModal,#modal{z-index:210}
+#formModal .form-box,#modal .modal-box{background:#091b2b;border:1px solid #377187;border-radius:6px;clip-path:none;box-shadow:0 12px 54px #000b}
+#formModal .f-row{grid-template-columns:125px minmax(0,1fr)}
+#formModal .f-row :is(input,textarea,select){max-width:100%;min-width:0}
+#formModal .f-row small{font-size:12px}
+#formModal .modal-btns button,#modal .modal-btns button{min-height:34px}
+#formModal #formOk,#modal #modalOk{background:#6fe4de;color:#081d27}
 #mapFrame.painting:not(.globe-mode,.moon-mode) #toolbar,
 #mapFrame.painting:not(.globe-mode,.moon-mode) #brushBar:not(.hidden){display:flex!important;z-index:12;background:#071827f7;border:1px solid #31546b;border-radius:5px;clip-path:none}
-#mapFrame.painting #toolbar{max-height:calc(100% - var(--row2) - var(--bbh,0px) - 85px)}
+#mapFrame.painting #toolbar{top:calc(var(--row2) + var(--bbh,0px) + 8px);max-height:calc(100% - var(--row2) - var(--bbh,0px) - 85px);overflow-y:auto}
 #mapFrame.painting #toolbar button{color:#9edce4;min-height:40px;cursor:pointer}
 #mapFrame.painting #toolbar button span{font-size:11px;color:inherit}
 #mapFrame.painting #toolbar button.active{background:#194755;color:#a6faf7;border-color:#66d6cf;box-shadow:none}
@@ -104,7 +126,7 @@ body>main{width:100%;height:100%;min-width:0}
 @media(max-width:900px){
  #paintDock{right:6px;font-size:12px}
  #paintDock :is(button,a){padding:4px 7px}
- #mapFrame.painting #toolbar{top:var(--row2);max-height:62px}
+ #mapFrame.painting #toolbar{top:var(--row2);max-height:62px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
  #mapFrame.painting #brushBar{top:106px;max-height:32%;overflow-y:auto;padding:6px 8px;white-space:normal}
  #mapFrame.painting #toolbar button{min-width:55px}
 }
@@ -113,7 +135,18 @@ body>main{width:100%;height:100%;min-width:0}
  #mapFrame.painting #toolbar{top:var(--row3)}
  #mapFrame.painting #brushBar{top:146px}
 }
-#atlasTools{display:flex;flex:none;padding:0 12px 10px}
+@media(max-width:690px){
+ #mapFrame.painting:not(.globe-mode,.moon-mode) #toolbar{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;max-height:100px;padding:4px}
+ #mapFrame.painting #toolbar button{min-width:0;width:100%;padding-inline:0}
+ #mapFrame.painting #toolbar button span{font-size:clamp(8px,2.4vw,11px);letter-spacing:0}
+ #mapFrame.painting #toolbar .sep,#mapFrame.painting #measureBar{display:none}
+ #mapFrame.painting #brushBar{top:calc(var(--row2) + 99px)}
+ #mapFrame.painting #cityPop{bottom:6px;left:6px;top:auto;width:calc(100% - 12px);max-height:42%;overflow-y:auto;transform:none!important}
+}
+@media(max-width:430px){
+ #mapFrame.painting #brushBar{top:calc(var(--row3) + 99px)}
+}
+#atlasTools{display:flex;flex:none;flex-direction:column;gap:6px;padding:0 12px 10px}
 #atlasTools:empty{display:none}
 #atlasTools a,.atlas-edit{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border:1px solid #46939e;background:#10313f;color:#a6f1f1;font:700 14px/1.26 var(--font-wide);text-decoration:none;letter-spacing:normal;text-transform:none;cursor:pointer;border-radius:3px}
 #atlasTools :is(a,button){width:100%}

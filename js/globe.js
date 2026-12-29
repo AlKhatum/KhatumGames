@@ -265,7 +265,7 @@ void main(){
     this._glKey = ""; // новые элементы подписей ещё без положения
     this.labelsEl.innerHTML = "";
     for (const l of list) {
-      const el = document.createElement("div"); el.className = "g-label"; el.textContent = l.name;
+      const el = document.createElement("div"); el.className = l.custom ? "g-label g-custom" : "g-label"; el.textContent = l.name;
       this.labelsEl.append(el); l.el = el;
     }
   };

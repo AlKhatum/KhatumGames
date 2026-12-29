@@ -1,5 +1,5 @@
 import {derive,decrypt} from './vault.js'
-import {editorLink} from './editor-links.js?v=e013e99cc0bc'
+import {editorLink} from './editor-links.js?v=1b37f7fb4dd1'
 import {pageEditor} from './home.js?v=9c22978daa21'
 const files=new Map([['/state','state'],['/session','session'],['/content','content'],['/theatre','theatre']])
 const slot='KhatumGames:reader:v1', lifetime=30*60*1000
@@ -37,8 +37,25 @@ async function recover(){
  }catch{end();reason='Откройте карточку заново. Данные могли обновиться.'}
 }
 const ready=recover()
+async function publicData(path){
+ if(!files.has(path))throw Error('Нет такого раздела.')
+ const res=await fetch('./public/'+files.get(path)+'.json',{cache:'no-cache'})
+ if(!res.ok)throw Error('Не удалось загрузить данные сайта')
+ return res.json()
+}
 export async function api(path,body){
  if(body!==undefined)throw Error('На GitHub Pages доступен только просмотр.')
+ if(path==='/state'||path==='/session'){
+  // The guest snapshot is independent of the encrypted reader packet.
+  const [state]=await Promise.all([publicData(path),ready])
+  if(!reader)return state
+  const gm=reader.id==='gm'
+  if(gm)state.editorLink=editorLink
+  state.role=gm?'gm':'player'
+  state.country=gm?null:reader.id
+  if(path==='/state')Object.assign(state,{cards:reader.cards,forceUpdates:reader.forceUpdates})
+  return state
+ }
  await ready
  if(path.startsWith('/card-files/')){
   const id=path.slice('/card-files/'.length)
@@ -53,18 +70,7 @@ export async function api(path,body){
   return reader.forces[id]
  }
  if(path==='/theatre'&&reader)return reader.theatre
- if(!files.has(path))throw Error('Нет такого раздела.')
- const res=await fetch('./public/'+files.get(path)+'.json',{cache:'no-cache'})
- if(!res.ok)throw Error('Не удалось загрузить данные сайта')
- const state=await res.json()
- if(reader&&(path==='/state'||path==='/session')){
-  const gm=reader.id==='gm'
-  if(gm)state.editorLink=editorLink
-  state.role=gm?'gm':'player'
-  state.country=gm?null:reader.id
-  if(path==='/state')Object.assign(state,{cards:reader.cards,forceUpdates:reader.forceUpdates})
- }
- return state
+ return publicData(path)
 }
 export function connectNavigation({people,state,notify}){
  const el=id=>document.getElementById(id)
