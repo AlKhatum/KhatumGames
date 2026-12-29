@@ -88,6 +88,16 @@
 @media(max-width:840px){.summary-grid,.corporate .firm{grid-template-columns:1fr}.corporate .firm{gap:4px}.corporate .firm small{text-align:left}.corporate summary span{margin-left:0}}
 
 .storage-line{color:#bbcedf;margin:0 0 16px;padding:8px 0;overflow-wrap:anywhere}
+.panel.card-orbits{padding:18px 21px 10px;margin:0 0 16px;background:linear-gradient(108deg,#0d2335,#0b192a);border-color:#295268}
+.orbit-title,.orbit-links{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.orbit-title{justify-content:space-between;margin-bottom:13px;font-size:14px}
+.orbit-title h2{margin:0}
+.orbit-group{display:grid;grid-template-columns:minmax(178px,26%) minmax(0,1fr);align-items:center;gap:13px;border-top:1px solid #264259;padding:12px 0;font-size:14px}
+.card-orbits small{display:block;color:#a8c3d6;margin:4px 0 0;font-size:13px;line-height:1.55}
+.card-orbits>small{margin:0 0 7px}
+.orbit-links a{border:1px solid #285368;border-radius:4px;padding:6px 10px;background:#102e41;color:#8ce5e7;overflow-wrap:anywhere}
+.orbit-links a:hover,.orbit-links a:focus-visible{border-color:var(--cyan);color:white;background:#154053}
+@media(max-width:720px){.orbit-group{grid-template-columns:minmax(0,1fr);gap:8px}.panel.card-orbits{padding:14px 15px 6px}}
 
 .private-papers{border:1px solid #926c3f;background:linear-gradient(110deg,#192636,#101c2c);margin:18px 0;overflow-wrap:anywhere;min-width:0}
 .private-papers summary{font-weight:600;cursor:pointer;padding:7px 0;color:#ffe1af;font-size:17px}

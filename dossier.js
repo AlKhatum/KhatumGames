@@ -119,6 +119,28 @@ function previewEdit(state){
   if(memo&&memo.value!==state.cards[out.closest('.adjustments').dataset.owner].staff.memo)out.innerHTML+='<p>Военная заметка изменится только у ГМа.</p>'
  }catch(e){out.textContent=e.message}
 }
+function orbitRoster(c){
+ const fleet=c.satellites
+ if(!fleet?.length)return ''
+ const groups=new Map()
+ const orbit={geo:'Геостационарная',circ:'Круговая',ell:'Эллиптическая'}
+ const description=s=>s.orbit==='geo'?Math.abs(s.lon)+'° '+(s.lon<0?'з. д.':'в. д.'):
+  (s.orbit==='ell'?show(s.hp)+'–'+show(s.ha):show(s.h))+' км'
+ for(const s of fleet){
+  const key=s.type+'/'+s.orbit
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(s)
+ }
+ const link=s=>`<a href="/KhatumGames/atlas.html?satellite=${encodeURIComponent(s.id)}#map/earth/globe" title="Показать на шаре · ${esc(description(s))}">${esc(s.name)} ↗</a>`
+ const rows=[...groups.values()].sort(([a],[b])=>a.typeName.localeCompare(b.typeName,'ru')).map(items=>{
+  const first=items[0]
+  items.sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}))
+  return `<div class="orbit-group"><div><b>${esc(first.typeName)} · ${items.length}</b><small>${orbit[first.orbit]} орбита${items.length===1?' · '+esc(description(first)):''}</small></div><div class="orbit-links">${items.map(link).join('')}</div></div>`
+ })
+ return `<section class="panel card-orbits"><div class="orbit-title"><h2>Спутники на орбите · ${fleet.length}</h2><a href="/KhatumGames/atlas.html?fleet=${encodeURIComponent(c.id)}#map/earth/globe">Показать на шаре ↗</a></div>
+ ${rows.join('')}
+ ${fleet.some(s=>s.orbit==='geo')?'<small>Геостационарные спутники движутся вместе с вращением Земли и остаются над одной точкой экватора.</small>':''}</section>`
+}
 function overview(c,gm,updates){
  const {firms,boost,gains,tax,taxRate,income,military}=c.industry
  const labels={...Object.fromEntries(measures),civil:'Выработка гражданских ПО',military:'Выработка военных ПО'}
@@ -129,6 +151,7 @@ function overview(c,gm,updates){
  <section class="panel"><h2>Вооружённые силы</h2><div class="summary-stats">${stats(14,17)}<div><small>Военные ПО / кв.</small><b>${show(military)}</b></div></div><div class="buttons force-open"><a href="#forces/${c.id}" class="primary">Состав и оснащение →</a></div></section>
  </div>
  <div class="power-line storage-line"><span>Зернохранилища　<b>${show(c.stores)}</b> · вместимость ${show(c.stores*15)}</span><span>${Object.values(c.queued).some(Boolean)?'К следующему кварталу　'+[['food','еды'],['services','услуг'],['stores','хранилищ']].filter(([k])=>c.queued[k]).map(([k,t])=>'+'+show(c.queued[k])+' '+t).join(' · '):'Нет одобренных строек в очереди'}</span></div>
+ ${orbitRoster(c)}
  <details class="panel corporate" id="corporations"><summary>Корпорации · ${firms.length} <span>Налоги за квартал　+${show(tax)}</span></summary>
  ${firms.length?`<p>Вклад уже учтён. Ставка компаний составляет ${show(taxRate)}% от базы сборов страны (${show(c.industry.taxBasis??income)}). Открытие нового квартала приносит налог один раз.</p>
  <div class="sector-list">${Object.entries(boost).map(([k,p])=>row(labels[k],`+${show(gains[k])}　·　+${show(p)}%`)).join('')}</div>

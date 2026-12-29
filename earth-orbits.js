@@ -59,10 +59,29 @@ export function earthOrbits(){
   list.scrollTop=0
  }
  enabled.onchange=()=>{if(!enabled.checked){sat.follow=false;el('satFollow').checked=false}update()}
+ function openFromCard(){
+  const params=new URLSearchParams(location.search)
+  const id=params.get('satellite'),country=params.get('fleet')
+  const target=sat.items.find(it=>id?it.s.id===id:country&&it.raw.owner===country)
+  if(!target)return
+  owner.value=target.raw.owner||'-'
+  if(id)type.value=target.raw.type
+  panel.classList.remove('collapsed')
+  const visible=new Set()
+  for(const it of sat.items)if(which(it)&&(!id||it===target)){
+   it.on=true
+   visible.add(it.s.id)
+  }
+  for(const row of list.children)if(visible.has(row.dataset.id))row.querySelector('input').checked=true
+  update()
+  tools.selectSat(target.s.id,true)
+  const row=Array.from(list.children).find(item=>item.dataset.id===target.s.id)
+  if(row)list.scrollTop=row.offsetTop-list.firstElementChild.offsetTop
+ }
  function layout(){
   if(!tools.globeMode)return
-  if(!initialized){dropdowns();initialized=true}
   for(const it of sat.items)it.pos=model.at(it.raw,sat.time)
+  if(!initialized&&sat.items.length){dropdowns();initialized=true;openFromCard()}
   compact();update()
  }
  window.addEventListener('earth-view',layout)
