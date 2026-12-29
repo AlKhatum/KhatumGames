@@ -68,6 +68,39 @@ body>main{width:100%;height:100%;min-width:0}
  #loreGrid>.lore-cell{grid-column:span 4}
  #loreGrid>.lore-cell:nth-child(n+4){grid-column:span 3}
 }
+
+/* Editing is available to the GM without obscuring map controls. */
+#atlasTools{display:flex;flex:none;padding:0 12px 10px}
+#atlasTools:empty{display:none}
+#atlasTools a,.atlas-edit{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border:1px solid #46939e;background:#10313f;color:#a6f1f1;font:700 14px/1.26 var(--font-wide);text-decoration:none;letter-spacing:normal;text-transform:none;cursor:pointer;border-radius:3px}
+#atlasTools :is(a,button){width:100%}
+#atlasTools a:hover,.atlas-edit:hover,.atlas-edit[aria-pressed=true]{background:#185064;border-color:#80e9ea;color:white}
+#editSelectedCountry{margin:0 0 12px;max-width:calc(100% - 28px);font-size:13px;min-height:32px}
+.library-tools:has(#editWikiPage){gap:10px;display:grid;grid-template-columns:minmax(0,420px) auto}
+.library-tools:has(#editWikiPage) #wsearch{width:100%}
+.atlas-editor{padding:22px;border:1px solid #3c6677;box-shadow:0 24px 80px #000b}
+.atlas-editor::backdrop{background:#010a16bf}
+.atlas-editor .map-picker{display:grid;grid-template-columns:1fr 1.25fr;gap:14px}
+.atlas-editor #worldFields{border:0;border-bottom:1px solid #254355;margin:0;padding:0 0 8px;min-width:0}
+.atlas-editor #worldFields:disabled{opacity:.55}
+.atlas-editor #worldFields input[type=color]{height:38px;cursor:pointer;padding:3px 5px}
+.atlas-editor #worldFields textarea{resize:vertical}
+.atlas-editor #worldNotice,.atlas-editor small{color:#93b9cc;font-size:13px;line-height:1.4}
+.atlas-editor #worldNotice:empty{display:none}
+.atlas-editor input[type=checkbox]{accent-color:#58d4da}
+.atlas-editor [role=alert]{margin-bottom:10px}
+.atlas-editor .pub-actions{position:sticky;bottom:-22px;background:#0b1727;gap:8px;justify-content:flex-start;padding:12px 0}
+.atlas-editor button:disabled{opacity:.52;cursor:default}
+@media(max-width:620px){
+ .library-tools:has(#editWikiPage){grid-template-columns:1fr auto;gap:6px}
+ #editWikiPage{font-size:12px;padding:6px 8px;max-width:112px}
+ #atlasTools{padding:0 8px 7px}
+ #atlasTools :is(a,button){padding:4px 8px;min-height:28px;font-size:13px}
+ .atlas-editor .map-picker{grid-template-columns:1fr;gap:0}
+ .atlas-editor .map-picker label{margin-bottom:0}
+ .atlas-editor{padding:16px}
+ .atlas-editor .pub-actions{bottom:-16px}
+}
 #loreGrid .ccard,#mechView .mv-sec,.library-card,.library-hero{clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
 #wikiBox .rule-tabs a,#wikiBox .library-card{text-decoration:none;border-bottom-color:transparent}
 #wikiBox .rule-tabs a.here{border-bottom-color:var(--cyan)}

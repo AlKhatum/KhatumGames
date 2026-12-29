@@ -1,12 +1,12 @@
-import {forcesScreen} from './forces-ui.js'
-import {catalogue,dossier,bindDossier,previewEdit,showCardFiles} from './dossier.js?v=86f5ec73b0cc'
-import {publisher,bindPublishing} from './publisher.js'
-import {api,connectNavigation} from './navigation.js'
-import {makeWall} from './wall.js'
+import {forcesScreen} from './forces-ui.js?v=f1056f233a5e'
+import {catalogue,dossier,bindDossier,previewEdit,showCardFiles} from './dossier.js?v=93b5199ab89c'
+import {publisher,bindPublishing} from './publisher.js?v=eab80567689e'
+import {api,connectNavigation} from './navigation.js?v=a7cebce565e7'
+import {makeWall} from './wall.js?v=14d65722304f'
 import {quarter,foodPlan,fourQuarters} from './food.js'
 import {fundingPlan} from './finance.js'
 import {defaults,esc} from './shared.js'
-import {admin,mediaInfo,saveAdmin,spotRow,sidebar,home,news,spots,clock} from './home.js'
+import {admin,mediaInfo,saveAdmin,spotRow,sidebar,home,news,spots,clock} from './home.js?v=9c22978daa21'
 const el=id=>document.getElementById(id)
 const root=el('root'),people=await (await fetch('/KhatumGames/countries.json')).json()
 const n=x=>Number(x).toLocaleString('ru-RU',{maximumFractionDigits:2})
@@ -263,4 +263,15 @@ addEventListener('visibilitychange',update)
 addEventListener('focus',update)
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 render()
+if(state.role==='gm'&&!state.readOnly&&location.hash.startsWith('#wall/')){
+ const url=new URL(location.href)
+ if(url.searchParams.get('edit')==='post'){
+  const id=location.hash.split('/')[1]
+  const edit=[...root.querySelectorAll('[data-manage]')].find(x=>x.dataset.manage===id)
+  url.searchParams.delete('edit')
+  history.replaceState(null,'',url)
+  if(edit)edit.click()
+  else notify('Публикация не найдена в локальном архиве.')
+ }
+}
 if(root.firstElementChild)dispatchEvent(new Event('world-ready'))

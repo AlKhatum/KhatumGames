@@ -102,12 +102,22 @@ async function forcesScreen({host,state,api,notify,refresh,id,section,directory}
  let f,filter='',unitId='',busy=false,group=''
  const tab=Object.hasOwn(branches,section)?section:'land'
  const query=sel=>host.querySelector(sel)
+ const params=canEdit&&globalThis.location?.search?new URLSearchParams(location.search):null
+ let openEditor=params?.get('edit')==='forces'
+ function desktopLink(){
+  if(!gm||!state.readOnly)return ''
+  const link=state.editorLink?.({hash:'#forces/'+id+'/'+tab,edit:'forces',unit:unitId,label:'Редактировать на ПК ↗'})||''
+  return link?'<div class="f-pc-editor">'+link+'</div>':''
+ }
 
  const visible=()=>f.units.filter(u=>u.branch===tab&&(!filter||(tab==='land'?u.type===filter:u.parts.some(p=>p.type===filter)))&&(!group||u.group===group))
  function unitsPanel(){
   const units=f.units.filter(u=>u.branch===tab)
   const edit=canEdit?composition(f,tab):''
-  if(!units.length)return edit+'<section class="panel"><p>У государства пока нет формирований этого рода войск.</p></section>'
+  if(!units.length){
+   unitId=''
+   return edit+desktopLink()+'<section class="panel"><p>У государства пока нет формирований этого рода войск.</p></section>'
+  }
   const shown=visible(),u=shown.find(x=>x.id===unitId)||shown[0]
   unitId=u?.id||''
   const groups=[...new Set(units.map(u=>u.group))]
@@ -116,7 +126,7 @@ async function forcesScreen({host,state,api,notify,refresh,id,section,directory}
   ${tab==='land'?`<select id="army" aria-label="Армия">${options([['','Все армии'],...groups.map(g=>[g,g])],group)}</select>`:''}
   <select id="formation" aria-label="Соединение">${options(shown.map(x=>[x.id,unitLabel(x)]),unitId)}</select>
   <div><button data-do="prev" aria-label="Предыдущее соединение" ${shown.length<2?'disabled':''}>‹</button><button data-do="next" aria-label="Следующее соединение" ${shown.length<2?'disabled':''}>›</button></div></div>
-  ${shown.length>1?comparison(shown):""}
+  ${desktopLink()}${shown.length>1?comparison(shown):""}
   ${u?detail(u,f,canEdit):'<p>В этой армии нет соединений выбранного типа. Снимите фильтр или выберите другую армию.</p>'}</section></div>`
  }
  function paint(){
@@ -138,7 +148,22 @@ async function forcesScreen({host,state,api,notify,refresh,id,section,directory}
   const result=await api('/forces/'+id)
   if(!host.isConnected)return
   f=result
+  const requested=openEditor&&params.get('unit')
+  const found=requested&&f.units.some(u=>u.branch===tab&&u.id===requested)
+  if(found)unitId=requested
   paint()
+  if(!openEditor)return
+  // A stale link must never select the first remaining unit for editing.
+  const editor=query(found?'.f-task':'.f-admin')
+  if(!editor)return
+  editor.open=true
+  openEditor=false
+  params.delete('edit')
+  params.delete('unit')
+  const rest=params.toString()
+  globalThis.history?.replaceState?.(history.state,'',location.pathname+(rest?'?'+rest:'')+location.hash)
+  editor.scrollIntoView?.({block:'center'})
+  if(requested&&!found)notify?.('Соединение отсутствует в текущем составе. Открыта правка по классам.')
  }
  function report(e){
   const box=query('#f-error')

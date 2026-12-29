@@ -1,4 +1,6 @@
 import {derive,decrypt} from './vault.js'
+import {editorLink} from './editor-links.js?v=15784b4380be'
+import {pageEditor} from './home.js?v=9c22978daa21'
 const files=new Map([['/state','state'],['/session','session'],['/content','content'],['/theatre','theatre']])
 const slot='KhatumGames:reader:v1', lifetime=30*60*1000
 let reader=null,expiryTimer,reason=''
@@ -57,6 +59,7 @@ export async function api(path,body){
  const state=await res.json()
  if(reader&&(path==='/state'||path==='/session')){
   const gm=reader.id==='gm'
+  if(gm)state.editorLink=editorLink
   state.role=gm?'gm':'player'
   state.country=gm?null:reader.id
   if(path==='/state')Object.assign(state,{cards:reader.cards,forceUpdates:reader.forceUpdates})
@@ -65,6 +68,10 @@ export async function api(path,body){
 }
 export function connectNavigation({people,state,notify}){
  const el=id=>document.getElementById(id)
+ if(state.editorLink&&location.pathname.endsWith('/KhatumGames/atlas.html'))window.addEventListener('routechange',()=>{
+  const here=el('currentEdit')
+  if(here)here.innerHTML=pageEditor(state)
+ })
  const modal=el('welcome'), country=el('plCountry'), message=el('authMessage')
  const roster=[...new Map(people.map(c=>[c.id,c])).values()].sort((a,b)=>a.name.localeCompare(b.name,'ru'))
  country.replaceChildren(...roster.map(c=>new Option(c.name,c.id)))

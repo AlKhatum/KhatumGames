@@ -6,12 +6,34 @@ const svg=k=>`<svg class="ico-svg" aria-hidden="true"><use href="#i-${k}"/></svg
 const date=t=>new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'long'})
 const nameOf=x=>x.kind==='summary'?'Сводка':'Событие'
 const badge=(icon,label,extra='')=>`<div class="section-h"><h2>${svg(icon)}${label}</h2>${extra}</div>`
+function gmTools(state){
+ if(state.role!=='gm')return ''
+ if(state.canPublish&&!state.readOnly)return `<div class="gm-tools"><small>Локальный редактор</small><button type="button" id="publishSite">Опубликовать на сайт</button></div>`
+ if(!state.editorLink)return ''
+ return `<div class="gm-tools"><small>Редактор на компьютере</small>${state.editorLink({hash:'#gm',edit:'panel',label:'Панель ГМа ↗'})}<div id="currentEdit">${pageEditor(state)}</div><small>Если не открывается, запустите «Редактор ГМа.cmd».</small></div>`
+}
+export function pageEditor(state){
+ if(state.role!=='gm'||!state.editorLink)return ''
+ const hash=globalThis.location?.hash||'#home'
+ const [route,id]=hash.slice(1).split('/')
+ if(route==='card')return state.cards?.[id]?.archived?'':state.editorLink({hash:'#card/'+(id||'8')+'/edit',edit:'card',label:'Правка карточки ↗'})
+ if(route==='forces')return state.editorLink({hash,edit:'forces',label:'Правка войск ↗'})
+ if(route==='map')return state.editorLink({hash,edit:'map',label:'Правка карты ↗'})
+ if(route==='hotspots')return state.editorLink({hash:'#gm/world',label:'Состояние мира ↗'})
+ if(route==='news'){
+  const entry=state.events?.find(x=>x.id===id)
+  return state.editorLink({hash:entry?'#gm/'+entry.kind+'/'+entry.id:'#news',label:'Правка событий ↗'})
+ }
+ if(route==='wall')return state.editorLink({hash,edit:state.posts?.some(p=>p.id===id)?'post':'panel',label:'Правка стены ↗'})
+ return state.editorLink({hash,label:route==='states'?'Редактор стран ↗':'Правка страницы ↗'})
+}
 export function sidebar(state,people,section){
  const w=state.world,isGM=state.role==='gm',player=people.find(c=>c.id===state.country)
  const nav=(href,icon,name,active)=>`<a href="${href}" ${active?'class="here" aria-current="page"':''}>${svg(icon)}${name}</a>`
  const contact=(url,label,icon)=>url?`<a target="_blank" rel="noopener noreferrer" href="${esc(url)}">${svg(icon)}${label} <span>↗</span></a>`:`<span class="missing" title="ГМ может добавить ссылку в настройках мира">${svg(icon)}${label}<small>—</small></span>`
  return `<a class="brand" href="#home"><img src="/KhatumGames/assets/logo.jpg" alt="">BEYOND <b>EARTH</b></a>
  <div class="rail-date"><b>${w.year} год</b><span>${period(w).split(' ')[0]} квартал · ${phases[w.phase]}</span><div class="season">${[1,2,3,4].map(i=>`<i class="${i<=w.quarter?'lit':''}"></i>`).join('')}</div></div>
+ ${gmTools(state)}
  <nav class="rail-links" aria-label="Основные разделы">
  ${nav('#home','home','Главная',section==='home')}
  ${state.role!=='guest'?nav(isGM?'#card/8':'#card','my',isGM?'Карточки стран':'Моя страна',['card','forces'].includes(section)):''}${nav('#wall','article','Игровые посты',section==='wall')}
@@ -31,7 +53,7 @@ function welcome(state,people){
  <button class="primary" data-login="player">${svg('my')}Войти как игрок <span>→</span></button>
  <button data-login="gm">${svg('mech')}Войти как ГМ <span>→</span></button>
  <small>${state.readOnly?'Личные карточки открываются по паролю':'Просмотр доступен без входа'}</small></section>`
- if(state.role==='gm'&&state.readOnly)return `<section class="greeting"><small>Главный администратор</small><h2>Карточки стран</h2><a class="primary" href="#card/8">Открыть справочник →</a><a href="#forces/8/land">Состав войск →</a><small>Редактирование доступно на компьютере ГМа.</small></section>`
+ if(state.role==='gm'&&state.readOnly)return `<section class="greeting"><small>Главный администратор</small><h2>Управление игрой</h2>${state.editorLink?.({hash:'#gm',label:'Открыть редактор ГМа ↗'})||''}<a href="#card/8">Карточки стран →</a><a href="#forces/8/land">Состав войск →</a><small>Сохраните правки в редакторе и нажмите «Опубликовать на сайт».</small></section>`
  if(state.role==='gm')return `<section class="greeting"><small>Главный администратор</small><h2>Режим ГМа</h2><a href="#gm/event" class="primary">Создать событие →</a><a href="#card/8">Карточки стран →</a></section>`
  const c=people.find(x=>x.id===state.country)
  return `<section class="greeting"><small>Вы играете за государство</small><h2><img class="flag" src="${c.flag}" alt="">${esc(c.name)}</h2><a class="primary" href="#card">Моя карточка →</a>${state.world.group?`<a href="${esc(state.world.group)}" target="_blank" rel="noopener noreferrer">Стена игры в ВК ↗</a>`:''}</section>`
@@ -94,7 +116,7 @@ export function news(state,id,sub){
  const gm=state.role==='gm'&&!state.readOnly,selected=state.events.find(x=>x.id===id)
  const entries=selected?[selected]:[...state.events].sort(byTurn)
  return `<div class="page-head"><small class="kicker">Хроника мира · ${esc(selected?.period||period(state.world))}</small><h1>${selected?nameOf(selected):'События и сводки'}</h1>
- <div class="buttons">${selected?'<a href="#news">← Все события</a>':''}${gm?'<a class="primary" href="#gm/event">Добавить событие</a><a href="#gm/summary">Написать сводку</a>':''}</div></div>
+ <div class="buttons">${selected?'<a href="#news">← Все события</a>':''}${gm?'<a class="primary" href="#gm/event">Добавить событие</a><a href="#gm/summary">Написать сводку</a>':state.editorLink?.({hash:selected?'#gm/'+selected.kind+'/'+selected.id:'#news',label:selected?'Редактировать на ПК ↗':'Управление событиями ↗'})||''}</div></div>
  ${entries.map(x=>x.blocks?archiveView(x,gm,!!selected,sub):`<article class="panel news-item"><div class="split"><small>${nameOf(x)} · ${esc(x.period)} · ГМ · ${date(x.time)}</small>${gm?`<a href="#gm/${x.kind}/${x.id}">Редактировать</a>`:''}</div>
  <h2 class="post-title"><a href="#news/${x.id}">${esc(x.title)}</a></h2>${x.image?`<img alt="" src="${art(x,0)}">`:''}<p>${esc(x.text)}</p></article>`).join('')||'<section class="panel"><h2>Новости мира</h2><p>ГМ ещё не опубликовал события. До первого выпуска можно изучить историю мира.</p><a href="'+lore+'/chronology">Открыть хронологию →</a></section>'}`
 }

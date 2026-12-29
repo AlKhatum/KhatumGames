@@ -28,7 +28,7 @@ function archivePost(p){
  ${p.outcomePeriod?'<p class="tag">Последствия относятся к следующему ходу · '+esc(p.outcomePeriod)+'</p>':''}
  ${quote?`<section class="answer"><h3>${decision(p)}</h3>${pretty(quote)}<div class="issue-links">${(p.references||[]).map(r=>vkLink(r.url,'Ответ №'+r.id)+(r.photo?'　'+vkLink(r.photo,'Фото к ответу'):'')).join('')}${p.reportOnly&&summary?`<a href="#news/${summary.id}/${p.excerpt}">Читать раздел сводки →</a>`:''}</div></section>`:''}
  <div class="buttons"><a href="#wall">← К стене</a>${summary?`<a href="#news/${summary.id}">Сводка · ${esc(summary.period)} →</a>`:''}
- ${state.role==='gm'&&!state.readOnly?`<a href="#card/${p.country}">Карточка</a><button type="button" data-manage="${p.id}">Изменить</button><button type="button" class="danger" data-remove="post" data-id="${p.id}">Удалить</button>`:''}</div></article>`
+ ${state.role==='gm'&&!state.readOnly?`<a href="#card/${p.country}">Карточка</a><button type="button" data-manage="${p.id}">Изменить</button><button type="button" class="danger" data-remove="post" data-id="${p.id}">Удалить</button>`:state.editorLink?.({hash:'#wall/'+p.id,edit:'post',label:'Изменить пост на ПК ↗'})||''}</div></article>`
 }
 function archiveMenu(list,id,base){
  const countries=[...new Set(list.map(p=>p.country))].sort((a,b)=>country(a).name.localeCompare(country(b).name,'ru'))

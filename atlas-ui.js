@@ -1,8 +1,8 @@
 import {earthOrbits} from './earth-orbits.js?v=f925380c7d6a'
 import {conflictLayer} from './theatre-ui.js?v=fcb3e7cbbafa'
-import {publisher} from './publisher.js'
-import {sidebar} from './home.js'
-import {api,connectNavigation} from './navigation.js'
+import {publisher} from './publisher.js?v=eab80567689e'
+import {sidebar} from './home.js?v=9c22978daa21'
+import {api,connectNavigation} from './navigation.js?v=a7cebce565e7'
 
 const el=id=>document.getElementById(id)
 const top=document.createElement('div')
@@ -38,10 +38,24 @@ earthOrbits()
 const closeMenu=connectNavigation({people,state,notify:msg=>window.KG.toast(msg)})
 const rail=el('rail')
 rail.innerHTML=sidebar(state,people,'')
+// Expose the local editor beside the material the GM is looking at.
+const editable=state.role==='gm'&&!state.readOnly&&state.canPublish
+const remoteEditor=state.role==='gm'&&state.readOnly&&typeof state.editorLink==='function'
+if(editable||remoteEditor){
+ el('legend')?.querySelector('.legend-head')?.insertAdjacentHTML('afterend','<div id="atlasTools"></div>')
+}
+if(editable){
+ el('atlasTools')?.insertAdjacentHTML('beforeend','<button type="button" class="atlas-edit" id="editMapObjects">✎ Редактировать карту</button>')
+ el('stateCardBody')?.insertAdjacentHTML('beforebegin','<button type="button" class="atlas-edit" id="editSelectedCountry">✎ Править страну</button>')
+ top.insertAdjacentHTML('beforeend','<button type="button" class="atlas-edit" id="editWikiPage" aria-pressed="false">✎ Править страницу</button>')
+}
 publisher({state,api,notify:msg=>window.KG.toast(msg)})
 for(const a of rail.querySelectorAll('a[href^="#"]'))a.setAttribute('href','/KhatumGames/'+a.hash)
 function refresh(){
  const [tab,sub,part]=window.KG.route.parts
+ if(tab==='map'&&remoteEditor&&el('atlasTools')){
+  el('atlasTools').innerHTML=state.editorLink({hash:location.hash,edit:'map',label:'Редактировать карту ↗'})||''
+ }
  const key=tab==='wiki'?`#wiki/${sub}`:'#'+tab
  for(const a of document.querySelectorAll('#rail .rail-links a,.library-tabs a,.rule-tabs a')){
   const here=a.closest('.rule-tabs')?a.hash===key+'/'+part:

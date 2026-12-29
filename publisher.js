@@ -159,7 +159,23 @@ function mount(node,item,picture){
 async function publisher({state,api,notify}){
  const gm=state.role==='gm'&&!state.readOnly,items=new Map((await api('/content')).map(x=>[x.key,x]))
  const doc=document.body,rail=el('rail')
+ const local=gm&&state.canPublish
+ const onMap=()=>/^#map(?:\/|$)/.test(location.hash)
  const active=()=>doc.classList.contains('content-edit')
+ const editing=on=>{doc.classList.toggle('content-edit',on);schedule()}
+ const label=(button,text)=>{
+  if(button&&button.textContent!==text)button.textContent=text
+ }
+ let loadingMap=false
+ async function openMap(preferred){
+  if(!gm||loadingMap||el('worldLayer'))return false
+  loadingMap=true
+  try{
+   await mapEditor(api,preferred||mapTarget())
+   return true
+  }catch(error){notify(error.message);return false}
+  finally{loadingMap=false}
+ }
  const available=node=>!node.closest(excluded)&&node.closest('#root,#rail,.page.active,#welcome')
  const find=(node,cover)=>items.get(contentKey(node,cover))
  let queued=false
@@ -177,17 +193,16 @@ async function publisher({state,api,notify}){
   if(rail&&!el('editPages')){
    const button=document.createElement('button')
    button.id='editPages'
-   button.textContent=active()?'Закончить правку':'✎ Правка страниц'
-   button.onclick=()=>{
-    doc.classList.toggle('content-edit')
-    button.textContent=active()?'Закончить правку':'✎ Правка страниц'
-    schedule()
-   }
+   button.type='button'
+   button.onclick=()=>local&&onMap()?openMap():editing(!active())
    rail.querySelector('.rail-links')?.after(button)
   }
+  label(el('editPages'),local&&onMap()?'✎ Редактировать карту':active()?'Закончить правку':'✎ Правка страниц')
+  label(el('editWikiPage'),active()?'Закончить правку':'✎ Править страницу')
+  el('editWikiPage')?.setAttribute('aria-pressed',String(active()))
   const bar=el('pubBar')
   if(!bar)return
-  bar.hidden=!active()
+  bar.hidden=!active()||(local&&onMap())
   el('pubGallery').hidden=location.hash!=='#gallery'
   el('pubMap').hidden=!location.hash.startsWith('#map')
  }
@@ -196,9 +211,23 @@ async function publisher({state,api,notify}){
  }
  if(gm){
   doc.insertAdjacentHTML('beforeend',`<div class="pub-bar" id="pubBar" hidden><span>Выберите текст или изображение</span><button id="pubGallery">＋ В галерею</button><button id="pubMap">Объекты карты</button><button id="pubFinish">Готово</button></div>`)
-  el('pubFinish').onclick=()=>el('editPages').click()
+  el('pubFinish').onclick=()=>editing(false)
   el('pubGallery').onclick=()=>gallery(null,api)
-  el('pubMap').onclick=()=>mapEditor(api)
+  el('pubMap').onclick=()=>openMap()
+  if(local){
+   el('editMapObjects')?.addEventListener('click',()=>openMap())
+   el('editSelectedCountry')?.addEventListener('click',()=>openMap({layer:'countries',id:el('stateCardBody').dataset.id}))
+   el('editWikiPage')?.addEventListener('click',()=>editing(!active()))
+   const url=new URL(location.href),target=url.searchParams.get('edit')
+   const finish=()=>{
+    const current=new URL(location.href)
+    if(current.searchParams.get('edit')!==target)return
+    current.searchParams.delete('edit')
+    history.replaceState(history.state,'',current.pathname+current.search+current.hash)
+   }
+   if(target==='page'&&!onMap()){editing(true);finish()}
+   if(target==='map'&&onMap())openMap(mapTarget(true)).then(opened=>{if(opened)finish()})
+  }
   document.addEventListener('click',e=>{
    if(!active()||!available(e.target))return
    const item=e.target.closest('.gal-item')
@@ -217,34 +246,101 @@ async function publisher({state,api,notify}){
  }
 }
 
-async function mapEditor(api){
- const map=await (await fetch('/KhatumGames/data/map.json')).json()
- const groups=[['countries','Государства'],['cities','Города'],['provinces','Провинции'],['satellites','Спутники'],['satTypes','Категории спутников'],['alliances','Союзы']]
- const titles={name:'Название',note:'Описание',color:'Цвет',capital:'Столица',pop:'Население',real:'Историческое название',type:'Тип',head:'Глава',gov:'Форма правления',lang:'Язык',regime:'Режим',x:'Положение X',y:'Положение Y',owner:'Страна',cc:'Страна города',h:'Высота орбиты, км'}
- const d=panel('Объекты карты',`<label>Слой<select id="worldLayer" name="layer">${groups.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label>
- <label>Объект<select id="worldEntity" name="id"></select></label><div id="worldFields"></div><label><input type="checkbox" name="reset"> Вернуть исходный объект</label>`,async data=>{
-  const values={}
-  for(const field of d.querySelectorAll('[data-object]'))values[field.name]=field.type==='number'?Number(field.value):field.type==='checkbox'?field.checked:field.value
-  await api('/object',{layer:data.layer,id:data.id,values,reset:!!data.reset,image:await upload(api,data.picture)})
+function mapTarget(fromLink=false){
+ const satId=new URLSearchParams(location.search).get('satellite')
+ const countryId=location.hash.match(/^#map\/earth\/(?:flat|globe)\/(\d+)(?:\/|$)/)?.[1]
+ if(!fromLink){
+  const city=document.querySelector('#mapFrame .city.is-sel [data-col="cities"][data-id]')?.dataset.id
+  if(city)return {layer:'cities',id:city}
+  const selected=document.querySelector('#countryList .c-row.active')?.dataset.id
+  if(selected)return {layer:'countries',id:selected}
+  if(location.hash.startsWith('#map/earth/globe')&&window.KGMap?.sat?.sel)return {layer:'satellites',id:window.KGMap.sat.sel}
+ }
+ if(satId)return {layer:'satellites',id:satId}
+ if(countryId)return {layer:'countries',id:countryId}
+ return {layer:'countries'}
+}
+
+const groups=[['countries','Государства'],['cities','Города'],['provinces','Провинции'],['satellites','Спутники'],['satTypes','Категории спутников'],['alliances','Союзы']]
+const titles={name:'Название',note:'Описание',desc:'Описание',color:'Цвет',capital:'Столица',pop:'Население, чел.',real:'Историческое название',type:'Тип',head:'Глава государства',gov:'Форма правления',lang:'Язык',regime:'Режим',x:'Положение X',y:'Положение Y',owner:'Страна',cc:'Страна города',c:'Страна провинции',h:'Высота орбиты, км'}
+const defaults={countries:{capital:'',head:'',gov:'',regime:'',lang:''},cities:{capital:false,pop:0,cc:''},satellites:{owner:''}}
+const named=items=>Object.entries(items||{}).sort((a,b)=>a[1].name.localeCompare(b[1].name,'ru'))
+const option=([id,x],selected)=>`<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(x.name||id)} · ${esc(id)}</option>`
+const normalized=value=>value.toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/\s+/g,' ').trim()
+function mapField(map,layer,key,value){
+ const common=`data-object name="${key}"`
+ const title=titles[key]
+ const list=['cc','owner','c'].includes(key)?map.countries:layer==='satellites'&&key==='type'?map.satTypes:null
+ if(list)return `<label>${title}<select ${common}>${key==='type'?'':'<option value="">Не указана</option>'}${named(list).map(pair=>option(pair,value)).join('')}</select></label>`
+ if(typeof value==='boolean')return `<label><input ${common} type="checkbox" ${value?'checked':''}> ${title}</label>`
+ const type=typeof value==='number'?'number':key==='color'?'color':'text'
+ const multiline=key==='note'||key==='desc'||String(value).includes('\n')
+ return `<label>${title}${multiline?`<textarea ${common} rows="3" maxlength="2400">${esc(value)}</textarea>`:
+  `<input ${common} type="${type}" ${type==='number'?'step="any" min="0" required':key==='name'?'required':''} value="${esc(value)}">`}</label>`
+}
+
+async function mapEditor(api,target){
+ const response=await fetch('/KhatumGames/data/map.json',{cache:'no-store'})
+ if(!response.ok)throw Error('Не удалось получить объекты карты.')
+ const map=await response.json()
+ let original={},objects=[]
+ const d=panel('Редактировать карту',`<div class="map-picker">
+ <label>Слой<select id="worldLayer" name="layer">${groups.map(([k,n])=>`<option value="${k}" ${k===target.layer?'selected':''}>${n}</option>`).join('')}</select></label>
+ <label>Поиск по названию или коду<input type="search" autocomplete="off" id="worldSearch"></label></div>
+ <label>Объект <small id="worldTotal"></small><select id="worldEntity" name="id" required></select></label>
+ <p id="worldNotice" role="status"></p><fieldset id="worldFields"></fieldset>
+ <label><input type="checkbox" id="worldReset" name="reset"> Вернуть исходный объект</label>
+ <small>Правки сохраняются на локальном сервере. Они будут видны всем посетителям этого сервера.</small>`,async data=>{
+  const reset=!!data.reset,values={}
+  if(!reset){
+   for(const field of d.querySelectorAll('[data-object]')){
+    const value=field.type==='number'?Number(field.value):field.type==='checkbox'?field.checked:field.value
+    if(value!==original[field.name])values[field.name]=value
+   }
+   if(!Object.keys(values).length&&!data.picture?.size)throw Error('Измените хотя бы одно поле.')
+  }
+  await api('/object',{layer:data.layer,id:data.id,values,reset,image:reset?'':await upload(api,data.picture)})
   location.reload()
  })
+ d.classList.add('atlas-editor')
+ const layer=el('worldLayer'),entity=el('worldEntity'),query=el('worldSearch'),fields=el('worldFields'),reset=el('worldReset')
+ const save=d.querySelector('button[type="submit"]')
  function fill(){
-  const layer=el('worldLayer').value,item=map[layer][el('worldEntity').value]
-  if(!item)return
-  const fields={...item,...item.info}
-  el('worldFields').innerHTML=Object.entries(fields).filter(([k,v])=>titles[k]&&['number','boolean','string'].includes(typeof v)).map(([k,v])=>{
-   const t=typeof v==='boolean'?'checkbox':typeof v==='number'?'number':k==='color'?'color':'text'
-   return `<label>${titles[k]}<input data-object name="${k}" type="${t}" step="any" value="${esc(v)}" ${v===true?'checked':''}></label>`
-  }).join('')+(layer==='countries'?`<label>Флаг ${uploader}</label>`:'')
+  const key=layer.value,item=map[key]?.[entity.value]
+  reset.checked=false
+  fields.disabled=false
+  entity.disabled=save.disabled=reset.disabled=!item
+  d.querySelector('[role=alert]').textContent=''
+  el('worldNotice').textContent=!item?'Нет совпадений. Измените поиск или выберите другой слой.':key==='countries'?'Название, флаг и данные о руководстве также используются в карточке государства.':''
+  if(!item){fields.replaceChildren();return}
+  original={...defaults[key],...item,...item.info}
+  fields.innerHTML=Object.entries(titles).filter(([k])=>['number','boolean','string'].includes(typeof original[k])).map(([k])=>mapField(map,key,k,original[k])).join('')+
+   (key==='countries'?`<label>Флаг ${uploader}</label>`:'')
  }
- function select(){
-  const layer=el('worldLayer').value
-  el('worldEntity').innerHTML=Object.entries(map[layer]).sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name),'ru')).map(([id,x])=>`<option value="${esc(id)}">${esc(x.name||id)} · ${esc(id)}</option>`).join('')
+ function filter(preferred){
+  const term=normalized(query.value)
+  const options=objects.filter(([id,x])=>normalized([id,x.name,x.real].join(' ')).includes(term))
+  const selected=preferred||options.find(([id])=>normalized(id)===term)?.[0]
+  entity.innerHTML=options.map(pair=>option(pair,selected)).join('')
+  el('worldTotal').textContent=options.length+' из '+objects.length
   fill()
  }
- el('worldLayer').onchange=select
- el('worldEntity').onchange=fill
- select()
+ function select(id){
+  objects=named(map[layer.value])
+  query.value=''
+  filter(id)
+  if(id&&entity.value!==id){
+   query.value=id
+   filter(id)
+   el('worldNotice').textContent='Объект из ссылки не найден. Выберите его из списка.'
+  }
+ }
+ layer.onchange=()=>select()
+ entity.onchange=fill
+ query.oninput=()=>filter()
+ reset.onchange=()=>{fields.disabled=reset.checked}
+ select(target.id)
+ if(!target.id)query.focus()
 }
 
 export {publisher,bindPublishing}

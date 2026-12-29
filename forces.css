@@ -75,6 +75,10 @@
 .f-grade{min-width:105px;flex:none}.forces .f-compare-line{grid-template-columns:1fr 54px 60px 55px 69px}
 @media(max-width:680px){.f-yard-form,.f-month{display:grid;grid-template-columns:1fr;gap:4px}.f-month select{width:100%}.f-month{margin-bottom:10px}.f-unit-head{flex-wrap:wrap}.forces .f-compare-line{font-size:11px;grid-template-columns:1fr 39px 40px 38px 48px}.f-grade{display:flex;align-items:center;gap:10px}}
 .forces .f-admin{margin-bottom:18px}
+.forces .f-pc-editor{display:flex;justify-content:flex-end;margin:12px 0}
+.forces .f-pc-editor a{display:inline-flex;justify-content:center;align-items:center;padding:10px 16px;min-height:42px;border:1px solid var(--f-lit);border-radius:7px;background:var(--f-lit);color:#082033;font-size:14px;font-weight:700;text-decoration:none}
+.forces .f-pc-editor a:is(:hover,:focus-visible){background:#aefff9;border-color:#aefff9;color:#051523}
+@media(max-width:610px){.forces .f-pc-editor a{width:100%}}
 .f-admin .f-change-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:13px 20px;margin-block:16px}
 .f-change-grid label,.f-check{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .f-change-grid label span{white-space:nowrap;color:var(--f-lit)}
