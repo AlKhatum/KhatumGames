@@ -22,7 +22,7 @@
     return e;
   }
   const oneLine = t => String(t || "").replace(/\s*\n\s*/g, " ");
-  const strip = html => { const d = document.createElement("div"); d.innerHTML = S.sanitize(html || ""); return d.textContent.replace(/\s+/g, " ").trim(); };
+  const strip = html => { const d = document.createElement("template"); d.innerHTML = S.sanitize(html || ""); return d.content.textContent.replace(/\s+/g, " ").trim(); };
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const loreBy = sp => S.data.lore.find(a => S.specialOf(a) === sp);
 

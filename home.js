@@ -1,5 +1,5 @@
 import {artwork} from './public/media.js'
-import {archiveView,turnWall,turnKey,byTurn,fromSummary} from './archive.js'
+import {archiveView,coverImage,turnWall,turnKey,byTurn,fromSummary} from './archive.js?v=fdf74730ceee'
 import {levels,phases,period,esc,stages,tensionMeter,stageLabel} from './shared.js'
 const map='/KhatumGames/atlas.html#map/earth/flat',lore='/KhatumGames/atlas.html#wiki/lore',rules='/KhatumGames/atlas.html#wiki/mech/intro'
 const svg=k=>`<svg class="ico-svg" aria-hidden="true"><use href="#i-${k}"/></svg>`
@@ -60,7 +60,7 @@ function welcome(state,people){
 }
 const art=(item,i)=>item.image?artwork(item.image):'/KhatumGames/assets/site/'+['c03f499ae93d7d98','6a6c53d84b73a6b9','7984f4aa0de16a58','b037dd21e215993d'][i%4]+'.jpg'
 const teaser=(x,i)=>`<a class="teaser" href="${x.href||'#news/'+x.id}">
- <img src="${art(x,i)}" alt=""><div><small>${x.href?'Из лора мира':nameOf(x)+' · '+esc(x.period)}</small><h3>${esc(x.title)}</h3></div></a>`
+ <img src="${x.image?coverImage(x.image):art(x,i)}" loading="lazy" decoding="async" alt=""><div><small>${x.href?'Из лора мира':nameOf(x)+' · '+esc(x.period)}</small><h3>${esc(x.title)}</h3></div></a>`
 const stories=[{title:'Мир после Великого Потопа',href:lore+'/chronology'},{title:'Опорные города Евразии',href:lore+'/states/sov'}]
 function condition(state,people){
  const w=state.world,posts=state.posts.filter(x=>x.period===period(w))

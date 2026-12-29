@@ -1,5 +1,5 @@
 import {artwork} from './public/media.js'
-import {vkLink,turnKey,turnWall,byTurn,fromSummary} from './archive.js'
+import {vkLink,turnKey,turnWall,byTurn,fromSummary} from './archive.js?v=fdf74730ceee'
 import {esc,period} from './shared.js'
 let root,people,head,flag,state
 const country=id=>people.find(x=>x.id===id)

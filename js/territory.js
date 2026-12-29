@@ -403,7 +403,79 @@
   return T;
   }
 
-  window.KGTerritory = make(false);
-  window.KGProvinces = make(true);
-  window.KGTerritoryMake = make; // для Луны: отдельный экземпляр движка
+  const PATHS_VER = 4; // поднять при изменении алгоритма контуров или маски суши
+  // отпечаток растра id (FNV-1a по 32-битным словам) — ключ кэша контуров
+  function idsHash(a) {
+    const n4 = a.byteLength >> 2, u = new Uint32Array(a.buffer, a.byteOffset, n4), b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    let h = 0x811c9dc5 ^ a.length;
+    for (let i = 0; i < n4; i++) h = Math.imul(h ^ u[i], 16777619);
+    for (let i = n4 << 2; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619);
+    return (h >>> 0).toString(36) + "." + a.length;
+  }
+  // Готовые контуры лежат в репозитории: data/paths.bin (страны и берег) и data/paths_prov.bin (провинции). Их собирает ГМ
+  // при публикации карты (pathsFiles), поэтому у игрока контуры не считаются совсем. Файл годится, только если отпечаток растра
+  // (kc для стран, kp для провинций) совпал с загруженным — иначе считаем сами, как раньше. IndexedDB остаётся быстрым кэшем.
+  // Формат .bin (втрое легче JSON, без потерь): gzip( «KGPB», 1, varint длины заголовка, заголовок JSON, тело ). Тело: для каждого
+  // раздела — varint числа путей; путь — [varint id] и команды: 0 = M, 1 = L (за ними zigzag-varint dx, dy в десятых пикселя), 2 = Z,
+  // 3 = конец. Строки путей выходят ровно такими же, как из territory.js (toFixed(1)). Перевод JSON → .bin: Лор/контуры_дубля.py.
+  const KGPB = [75, 71, 80, 66, 1];
+  function decodePathsBin(u8) {
+    if (KGPB.some((v, k) => u8[k] !== v)) throw new Error("не контуры KGPB");
+    let i = KGPB.length;
+    const rd = () => { let r = 0, m = 1, b; do { b = u8[i++]; r += (b & 127) * m; m *= 128; } while (b & 128); return r; };
+    const num = v => (v < 0 ? "-" + num(-v) : ((v / 10) | 0) + "." + (v % 10)); // то же, что toFixed(1) для десятых
+    const hl = rd(), head = JSON.parse(new TextDecoder().decode(u8.subarray(i, i + hl))); i += hl;
+    const res = {};
+    for (const [name, hasIds] of head.sections) {
+      const n = rd(), list = new Array(n);
+      for (let k = 0; k < n; k++) {
+        const id = hasIds ? rd() : 0;
+        let s = "", x = 0, y = 0;
+        for (;;) {
+          const t = u8[i++];
+          if (t === 3) break;
+          if (t === 2) { s += "Z"; continue; }
+          let dx = rd(), dy = rd();
+          x += dx & 1 ? -(dx + 1) / 2 : dx / 2; y += dy & 1 ? -(dy + 1) / 2 : dy / 2;
+          s += (t ? "L" : "M") + num(x) + " " + num(y);
+        }
+        list[k] = hasIds ? [id, s] : s;
+      }
+      res[name] = list;
+    }
+    return Object.assign({ pv: head.pv }, head.keys, { [head.key]: res });
+  }
+  // obj — { pv, kc|kp, c|p: { paths: [[id, d]…], coast?: [d…] } } → Blob .bin
+  async function encodePathsBin(obj) {
+    let buf = new Uint8Array(1 << 20), n = 0;
+    const put = b => { if (n === buf.length) { const nb = new Uint8Array(buf.length * 2); nb.set(buf); buf = nb; } buf[n++] = b; };
+    const vi = v => { while (v >= 128) { put((v % 128) | 128); v = Math.floor(v / 128); } put(v); };
+    const zz = v => (v >= 0 ? v * 2 : -v * 2 - 1);
+    const enc = d => {
+      let x = 0, y = 0;
+      for (const m of d.matchAll(/([MLZ])(?:(-?\d+\.\d) (-?\d+\.\d))?/g)) {
+        if (m[1] === "Z") { put(2); continue; }
+        const nx = Math.round(parseFloat(m[2]) * 10), ny = Math.round(parseFloat(m[3]) * 10);
+        put(m[1] === "M" ? 0 : 1); vi(zz(nx - x)); vi(zz(ny - y)); x = nx; y = ny;
+      }
+      put(3);
+    };
+    const key = Object.keys(obj).find(k => obj[k] && typeof obj[k] === "object");
+    const keys = {}; for (const k in obj) if (k !== "pv" && typeof obj[k] === "string") keys[k] = obj[k];
+    const sections = Object.entries(obj[key]).map(([name, list]) => [name, list.length && Array.isArray(list[0]) ? 1 : 0]);
+    KGPB.forEach(put);
+    const head = new TextEncoder().encode(JSON.stringify({ pv: obj.pv, keys, key, sections }));
+    vi(head.length); head.forEach(put);
+    for (const [name, hasIds] of sections) {
+      const list = obj[key][name];
+      vi(list.length);
+      for (const it of list) { if (hasIds) { vi(it[0]); enc(it[1]); } else enc(it); }
+    }
+    return new Response(new Blob([buf.subarray(0, n)]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
+  }
+  // The atlas, browser workers and the local publication worker use one format.
+  globalThis.KGPathCodec = { PATHS_VER, idsHash, decodePathsBin, encodePathsBin };
+  globalThis.KGTerritory = make(false);
+  globalThis.KGProvinces = make(true);
+  globalThis.KGTerritoryMake = make;
 })();

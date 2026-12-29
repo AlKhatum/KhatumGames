@@ -170,19 +170,16 @@
   }
   // Видимые слои загружаем параллельно с границами, детали — с низким приоритетом.
   let layersGo = false;
-  async function loadLayers() {
+  function loadLayers() {
     layersGo = true;
-    const pending = [];
     if (hiNeeded()) hiOn = true; // карту открыли сразу приближенной (страна из адреса) — полные рисунки
     for (const l of imgLayers()) {
       const el = L[l.id];
       if (!isVisible(l) || el.getAttribute("src")) continue;
       el.fetchPriority = l.id === "relief" ? "auto" : "low"; ensureSrc(el);
       if (l.id === "relief") L.landDark.src = el.getAttribute("src"); // подложка суши — тот же рисунок
-      pending.push(whenLoaded(el));
     }
     if (!L.landDark.getAttribute("src")) { ensureSrc(L.landDark); } // рельеф выключен — подложке нужен свой
-    await Promise.all(pending);
   }
   function applyLayer(l) {
     const el = L[l.id]; if (!el || l.internal) return;
@@ -655,7 +652,7 @@
     if (typeof popCity !== "undefined" && popCity && !popAt) placeCityPop();
     afterView.forEach(f => f());
     if (layersGo && !hiOn && hiNeeded()) upgradeLayers(); // приблизили — полные рисунки слоёв
-    if ((lod === "near" || provLayerOn()) && !provP) ensureProvinces(); // приблизили — границы и подписи провинций
+    if (!provP && provLayerOn()) ensureProvinces();
   }
   // экранная x точки карты — на той копии, что ближе к центру окна
   function screenX(x) {
@@ -1412,8 +1409,9 @@
       if (globe) refreshSats();
       if (country && state.countries[country]) setBrushCountry(country);
       setTool(initialTool);
-      if (initialTool === "brush") await ensureProvinces();
-      else ensureProvinces().catch(() => {});
+      if (initialTool === "brush") await ensureLand();
+      else ensureLand().catch(() => {});
+      if (provMode() || eraseProv() || provLayerOn()) ensureProvinces();
     },
     get active() { return !!painting; },
     get busy() { return !!painting?.busy; },
@@ -1448,6 +1446,7 @@
       if (t === "city") battlefield.show("cities");
       if (t === "label") battlefield.show("labels");
       if (PAINT.includes(t) || t === "erase") {
+        ensureProvinces(); // пипетка с Alt должна работать при первом переходе к провинциям
         selProv = null;
         select(null);
       }
@@ -1478,7 +1477,7 @@
     cursorEl.style.display = gm && ["brush", "pencil", "eraser"].includes(tool) && !ep ? "" : "none";
     if (er && gm && viewMode !== "globe") $("hint").textContent = ep ? HINT_ERASE_PROV : HINTS.eraser;
     // стирать по провинциям вслепую неудобно — показываем их границы
-    if (ep) { const l = flat.find(x => x.id === "provBorders"); if (l && !isVisible(l)) { ui.vis.provBorders = true; applyLayer(l); buildLayerList(); saveUi(); } }
+    if (ep) { ensureProvinces(); const l = flat.find(x => x.id === "provBorders"); if (l && !isVisible(l)) { ui.vis.provBorders = true; applyLayer(l); buildLayerList(); saveUi(); } }
     updateCursorSize();
   }
   $("bbErase").addEventListener("change", e => { ui.eraseMode = e.target.value; saveUi(); syncEraseMode(); });
@@ -1712,7 +1711,7 @@
     $("bbCountry").classList.toggle("hidden", pm); $("bbSwatch").classList.toggle("hidden", pm);
     $("bbProv").classList.toggle("hidden", !pm); $("addProvBtn").classList.toggle("hidden", !pm);
     if (pm && !ui.vis.provBorders && ui.vis.provBorders !== undefined) { /* слой мог быть скрыт */ }
-    if (pm) { const l = flat.find(x => x.id === "provBorders"); if (l && !isVisible(l)) { ui.vis.provBorders = true; applyLayer(l); buildLayerList(); } }
+    if (pm) { ensureProvinces(); const l = flat.find(x => x.id === "provBorders"); if (l && !isVisible(l)) { ui.vis.provBorders = true; applyLayer(l); buildLayerList(); } }
     setBrushProv(brushProv || "");
   }
   $("bbMode").addEventListener("change", syncBrushMode);
@@ -2796,15 +2795,7 @@
   // ---------- контуры: из кэша браузера или в фоновом потоке ----------
   // Контуры стран, провинций и берега считаются из растров один раз и кладутся в IndexedDB
   // (ключ — время публикации карты). Расчёт идёт в Web Worker, страница при этом не замирает.
-  const PATHS_VER = 4; // поднять при изменении алгоритма контуров или маски суши
-  // отпечаток растра id (FNV-1a по 32-битным словам) — ключ кэша контуров
-  function idsHash(a) {
-    const n4 = a.byteLength >> 2, u = new Uint32Array(a.buffer, a.byteOffset, n4), b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
-    let h = 0x811c9dc5 ^ a.length;
-    for (let i = 0; i < n4; i++) h = Math.imul(h ^ u[i], 16777619);
-    for (let i = n4 << 2; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619);
-    return (h >>> 0).toString(36) + "." + a.length;
-  }
+  const { PATHS_VER, idsHash, decodePathsBin, encodePathsBin } = window.KGPathCodec;
   function pathsInWorker(M, wide, withCoast) {
     return new Promise((res, rej) => {
       let w;
@@ -2850,70 +2841,9 @@
   // На общем виде их не видно, поэтому строим один раз, когда они понадобились.
   let rasterVer = "", pathsCache = null, provP = null, provWanted = false;
   function savePaths(patch) { pathsCache = Object.assign({}, pathsCache, patch); DB.set("paths", pathsCache).catch(() => {}); }
-  // Готовые контуры лежат в репозитории: data/paths.bin (страны и берег) и data/paths_prov.bin (провинции). Их собирает ГМ
-  // при публикации карты (pathsFiles), поэтому у игрока контуры не считаются совсем. Файл годится, только если отпечаток растра
-  // (kc для стран, kp для провинций) совпал с загруженным — иначе считаем сами, как раньше. IndexedDB остаётся быстрым кэшем.
-  // Формат .bin (втрое легче JSON, без потерь): gzip( «KGPB», 1, varint длины заголовка, заголовок JSON, тело ). Тело: для каждого
-  // раздела — varint числа путей; путь — [varint id] и команды: 0 = M, 1 = L (за ними zigzag-varint dx, dy в десятых пикселя), 2 = Z,
-  // 3 = конец. Строки путей выходят ровно такими же, как из territory.js (toFixed(1)). Перевод JSON → .bin: Лор/контуры_дубля.py.
-  const KGPB = [75, 71, 80, 66, 1];
-  function decodePathsBin(u8) {
-    if (KGPB.some((v, k) => u8[k] !== v)) throw new Error("не контуры KGPB");
-    let i = KGPB.length;
-    const rd = () => { let r = 0, m = 1, b; do { b = u8[i++]; r += (b & 127) * m; m *= 128; } while (b & 128); return r; };
-    const num = v => (v < 0 ? "-" + num(-v) : ((v / 10) | 0) + "." + (v % 10)); // то же, что toFixed(1) для десятых
-    const hl = rd(), head = JSON.parse(new TextDecoder().decode(u8.subarray(i, i + hl))); i += hl;
-    const res = {};
-    for (const [name, hasIds] of head.sections) {
-      const n = rd(), list = new Array(n);
-      for (let k = 0; k < n; k++) {
-        const id = hasIds ? rd() : 0;
-        let s = "", x = 0, y = 0;
-        for (;;) {
-          const t = u8[i++];
-          if (t === 3) break;
-          if (t === 2) { s += "Z"; continue; }
-          let dx = rd(), dy = rd();
-          x += dx & 1 ? -(dx + 1) / 2 : dx / 2; y += dy & 1 ? -(dy + 1) / 2 : dy / 2;
-          s += (t ? "L" : "M") + num(x) + " " + num(y);
-        }
-        list[k] = hasIds ? [id, s] : s;
-      }
-      res[name] = list;
-    }
-    return Object.assign({ pv: head.pv }, head.keys, { [head.key]: res });
-  }
-  // obj — { pv, kc|kp, c|p: { paths: [[id, d]…], coast?: [d…] } } → Blob .bin
-  async function encodePathsBin(obj) {
-    let buf = new Uint8Array(1 << 20), n = 0;
-    const put = b => { if (n === buf.length) { const nb = new Uint8Array(buf.length * 2); nb.set(buf); buf = nb; } buf[n++] = b; };
-    const vi = v => { while (v >= 128) { put((v % 128) | 128); v = Math.floor(v / 128); } put(v); };
-    const zz = v => (v >= 0 ? v * 2 : -v * 2 - 1);
-    const enc = d => {
-      let x = 0, y = 0;
-      for (const m of d.matchAll(/([MLZ])(?:(-?\d+\.\d) (-?\d+\.\d))?/g)) {
-        if (m[1] === "Z") { put(2); continue; }
-        const nx = Math.round(parseFloat(m[2]) * 10), ny = Math.round(parseFloat(m[3]) * 10);
-        put(m[1] === "M" ? 0 : 1); vi(zz(nx - x)); vi(zz(ny - y)); x = nx; y = ny;
-      }
-      put(3);
-    };
-    const key = Object.keys(obj).find(k => obj[k] && typeof obj[k] === "object");
-    const keys = {}; for (const k in obj) if (k !== "pv" && typeof obj[k] === "string") keys[k] = obj[k];
-    const sections = Object.entries(obj[key]).map(([name, list]) => [name, list.length && Array.isArray(list[0]) ? 1 : 0]);
-    KGPB.forEach(put);
-    const head = new TextEncoder().encode(JSON.stringify({ pv: obj.pv, keys, key, sections }));
-    vi(head.length); head.forEach(put);
-    for (const [name, hasIds] of sections) {
-      const list = obj[key][name];
-      vi(list.length);
-      for (const it of list) { if (hasIds) { vi(it[0]); enc(it[1]); } else enc(it); }
-    }
-    return new Response(new Blob([buf.subarray(0, n)]).stream().pipeThrough(new CompressionStream("gzip"))).blob();
-  }
   async function readPathsBin(url) {
     if (typeof DecompressionStream === "undefined") throw new Error("браузер не умеет распаковывать");
-    const r = await fetch(url);
+    const r = await fetch(url, { priority: "high" });
     if (!r.ok) throw new Error(r.status + " " + url);
     return decodePathsBin(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()));
   }
@@ -2921,7 +2851,7 @@
   let repoPaths = null; // true/false — совпал ли файл из репозитория с растром (null — не проверяли)
   // .bin, а если его нет (например, положили paths.json из оригинала) — .json
   function getShared(name, ver) {
-    return sharedP[name] || (sharedP[name] = readPathsBin("data/" + name + ".bin" + ver)
+    return sharedP[name] || (sharedP[name] = readPathsBin("data/" + name + ".bin" + ver + "&rev=2")
       .catch(() => fetch("data/" + name + ".json" + ver).then(r => (r.ok ? r.json() : null)))
       .catch(() => null));
   }
@@ -2952,11 +2882,11 @@
     provWanted = true;
     provP = (async () => {
       const t1 = performance.now(), ids = Object.keys(state.provinces);
+      const { pp, hitP } = await prepareProvinces();
       for (let i = 0; i < ids.length; i += 400) {
         for (const id of ids.slice(i, i + 400)) renderProvince(id);
         await new Promise(r => setTimeout(r, 0));
       }
-      const { pp, hitP } = await prepareProvinces();
       await applyProvPaths(pp.paths);
       provReady = true;
       console.info("провинции " + (hitP ? "из кэша" : "построены") + " за", Math.round(performance.now() - t1), "мс");
@@ -2971,7 +2901,7 @@
   function loadState() {
     if (!stateP) {
       stateP = Promise.all([
-        fetch("data/config.json", { cache: "no-cache" }).then(r => r.json()),
+        {},
         Promise.resolve(window.atlasData).then(data => data || fetch("data/map.json", { cache: "no-cache", priority: "high" }).then(r => r.json()))
       ]).then(([cfg, st]) => {
         config = cfg; state = st; loadedStamp = st.updated || "";
@@ -2996,7 +2926,7 @@
       const ver = "?v=" + encodeURIComponent(loadedStamp || String(Date.now()));
       const t0 = performance.now();
       const idsP = loadIds(T, "territories", ver, null); // маска суши — потом (ensureLand)
-      const imagery = loadLayers();
+      loadLayers();
       const cache = await DB.get("paths").catch(() => null);
       if (!cache) getShared("paths", ver); // первый заход: готовые контуры качаем параллельно с растром
       await idsP;
@@ -3024,13 +2954,12 @@
       $("mapLoading").classList.add("hidden");
       requestAnimationFrame(refit);
       mapReadyResolve();
-      imagery.then(() => (window.requestIdleCallback || setTimeout)(() => prepareProvinces().catch(() => {})));
       initOps(); // личная карта (армии, флоты, зоны): только после входа за страну или в режиме ГМа
       wrapVectorLayers(); // копии векторных слоёв по краям (<use> покажет и то, что достроится позже)
       if (src !== "из кэша") savePaths({ kc, c: { paths: cp.paths, coast: cp.coast } });
-      // провинции — когда понадобятся: приближение (их границы видны с масштаба 0,5), ГМ, глобус
+      // Провинции нужны их слоям, инструментам редактора, конфликтам и глобусу.
       if (gm) { await ensureProvinces(); offerDraft(); }
-      else if (frame.dataset.lod === "near" || provLayerOn()) ensureProvinces();
+      else if (provLayerOn()) ensureProvinces();
     } catch (err) {
       console.error(err);
       $("mapLoading").textContent = "Не удалось загрузить карту: " + err.message;
@@ -3254,8 +3183,6 @@
   if (window.KG.route.tab === "map") startLoad();
   else {
     window.addEventListener("tabchange", e => { if (e.detail === "map") startLoad(); });
-    const later = () => setTimeout(() => (window.requestIdleCallback || (f => f()))(startLoad, { timeout: 3000 }), 7000);
-    if (document.readyState === "complete") later(); else window.addEventListener("load", later, { once: true });
   }
   // справочник валют (Вики → Лор → Валюты): правка ГМа — обычная правка карты (Ctrl+Z, публикация карты)
   function setCurrency(id, val) {

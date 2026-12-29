@@ -59,8 +59,13 @@
       if (!KEEP.has(el.tagName)) { el.replaceWith(...el.childNodes); continue; }
       for (const a of [...el.attributes]) {
         const n = a.name.toLowerCase();
+        if (el.tagName === "IMG" && (n === "width" || n === "height") && /^[1-9]\d{0,4}$/.test(a.value)) continue;
         if (!(ATTR.has(n) || n.startsWith("data-")) || n === "data-edit" || n === "data-edit-text") el.removeAttribute(a.name);
         else if ((n === "href" || n === "src") && !/^(https?:|data:image\/|data:audio\/|#|assets\/|data\/|mailto:|\.?\/)/i.test(a.value.trim())) el.removeAttribute(a.name);
+      }
+      if (el.tagName === "IMG") {
+        el.setAttribute("loading", "lazy");
+        el.setAttribute("decoding", "async");
       }
       if (el.tagName === "A" && /^https?:/i.test(el.getAttribute("href") || "")) { el.setAttribute("target", "_blank"); el.setAttribute("rel", "noopener"); }
     }
@@ -1011,16 +1016,16 @@
   function applyAll() {
     applyTexts();
     KG.setMedia(site.media);
-    renderLoreGrid();
+    // Hidden summaries can contain dozens of full-resolution illustrations.
+    // Let the same route handler render the initial view and subsequent tabs.
     const r = KG.route;
-    if (r.tab === "wiki") window.dispatchEvent(new CustomEvent("routechange", { detail: r }));
-    renderGallery(); renderEvents();
+    if (r.tab === "wiki" || r.tab === "gallery") window.dispatchEvent(new CustomEvent("routechange", { detail: r }));
   }
   captureOrig(); // исходные тексты разметки — до любых подстановок
   async function load() {
     const get = u => fetch(u, { cache: "no-cache" }).then(r => (r.ok ? r.json() : r.status === 404 ? null : Promise.reject(new Error(u + ": " + r.status))));
     try {
-      const [cfg, sj] = await Promise.all([get("data/config.json"), get("data/site.json").catch(() => null)]);
+      const [cfg, sj] = await Promise.all([{}, get("data/site.json").catch(() => null)]);
       config = cfg; pub = sj; site = normalize(sj ? clone(sj) : null);
     } catch (e) { console.error(e); }
     applyAll();

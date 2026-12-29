@@ -86,13 +86,19 @@ function indexOfIssue(x,route,selected){
  ${tables.length?fold('Таблицы · '+tables.length,tables):''}
  <small>Иллюстрации · ${x.blocks.filter(b=>b.kind==='figure').length}<br>Нажмите на фото для увеличения</small></aside>`
 }
+// Only the two large original covers have local WebP previews. Full articles keep their source links.
+export function coverImage(cover){
+ const id=cover.replace(/\.jpg$/,'')
+ if(id==='q1-plate-01'||id==='q2-plate-01')return '/KhatumGames/assets/site/'+id+'-preview.webp'
+ return `${artwork(cover)}`
+}
 export function archiveView(x,gm,selected,sub){
  const route='#news/'+x.id
  const edit=gm?`<a href="#gm/${x.kind}/${x.id}">Редактировать</a>`:''
  const credit=`<small class="kicker">${esc(x.period)}　/　${esc(x.author||'ГМ')}</small>`
  const wallLabel=x.wall?.match(/_(\d+)/)?.[1]
  const cover=x.image||x.blocks.find(b=>b.kind==='figure')?.image
- if(!selected)return `<article class="panel digest">${cover?`<a href="${route}"><img src="${artwork(cover)}" alt=""></a>`:''}<div>${credit}<h2><a href="${route}">${esc(x.title)}</a></h2><p>${esc(x.lead)}</p><div class="buttons"><a class="primary" href="${route}">Читать сводку →</a>${edit}</div></div></article>`
+ if(!selected)return `<article class="panel digest">${cover?`<a href="${route}"><img src="${coverImage(cover)}" loading="lazy" decoding="async" alt=""></a>`:''}<div>${credit}<h2><a href="${route}">${esc(x.title)}</a></h2><p>${esc(x.lead)}</p><div class="buttons"><a class="primary" href="${route}">Читать сводку →</a>${edit}</div></div></article>`
  return `<div class="issue-grid"><article class="panel issue"><header>${credit}<h2>${esc(x.title)}</h2><div class="issue-links"><a href="${turnWall(x.period)}">Посты за квартал</a>${vkLink(x.source,'Статья ВК')}${vkLink(x.wall,wallLabel?'Запись №'+wallLabel:'Запись ВК')}${edit}</div></header>${story(x)}<footer><a href="${route}">К началу ↑</a><a href="${turnWall(x.period)}">Игровые посты →</a></footer></article>${indexOfIssue(x,route,sub)}<a class="issue-jump" href="${route}/index">Содержание ↑</a></div>`
 }
 

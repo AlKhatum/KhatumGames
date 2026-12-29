@@ -2,8 +2,8 @@
 import {earthOrbits} from './earth-orbits.js?v=666aed415f94'
 import {conflictLayer} from './theatre-ui.js?v=fcb3e7cbbafa'
 import {publisher} from './publisher.js?v=61aac343048b'
-import {sidebar} from './home.js?v=9c22978daa21'
-import {api,connectNavigation} from './navigation.js?v=7e1fb92f3a53'
+import {sidebar} from './home.js?v=968beed5b3a3'
+import {api,connectNavigation} from './navigation.js?v=41be97b5a884'
 
 const el=id=>document.getElementById(id)
 const top=document.createElement('div')

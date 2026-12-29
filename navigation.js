@@ -1,6 +1,6 @@
 import {derive,decrypt} from './vault.js'
 import {editorLink} from './editor-links.js?v=1b37f7fb4dd1'
-import {pageEditor} from './home.js?v=9c22978daa21'
+import {pageEditor} from './home.js?v=968beed5b3a3'
 const files=new Map([['/state','state'],['/session','session'],['/content','content'],['/theatre','theatre']])
 const slot='KhatumGames:reader:v1', lifetime=30*60*1000
 let reader=null,expiryTimer,reason=''
