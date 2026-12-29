@@ -169,6 +169,10 @@ async function publisher({state,api,notify}){
  let loadingMap=false
  async function openMap(preferred){
   if(!gm||loadingMap||el('worldLayer'))return false
+  if(window.KGMap?.painter?.active&&window.KGMap.dirty){
+   notify('Сначала сохраните границы или отмените правки на карте.')
+   return false
+  }
   loadingMap=true
   try{
    await mapEditor(api,preferred||mapTarget())
@@ -303,6 +307,18 @@ async function mapEditor(api,target){
   location.reload()
  })
  d.classList.add('atlas-editor')
+ if(el('openPainter')){
+  const draw=document.createElement('button')
+  draw.type='button'
+  draw.className='atlas-edit'
+  draw.textContent='Кисть и карандаш на карте'
+  draw.onclick=()=>{
+   const country=layer.value==='countries'?entity.value:null
+   d.close()
+   el('openPainter').dispatchEvent(new CustomEvent('paint',{detail:country}))
+  }
+  d.querySelector('.map-picker').before(draw)
+ }
  const layer=el('worldLayer'),entity=el('worldEntity'),query=el('worldSearch'),fields=el('worldFields'),reset=el('worldReset')
  const save=d.querySelector('button[type="submit"]')
  function fill(){

@@ -1,8 +1,9 @@
+
 import {earthOrbits} from './earth-orbits.js?v=f925380c7d6a'
 import {conflictLayer} from './theatre-ui.js?v=fcb3e7cbbafa'
-import {publisher} from './publisher.js?v=eab80567689e'
+import {publisher} from './publisher.js?v=b8e135d68733'
 import {sidebar} from './home.js?v=9c22978daa21'
-import {api,connectNavigation} from './navigation.js?v=a7cebce565e7'
+import {api,connectNavigation} from './navigation.js?v=021a5d7cbf35'
 
 const el=id=>document.getElementById(id)
 const top=document.createElement('div')
@@ -43,8 +44,10 @@ const editable=state.role==='gm'&&!state.readOnly&&state.canPublish
 const remoteEditor=state.role==='gm'&&state.readOnly&&typeof state.editorLink==='function'
 if(editable||remoteEditor){
  el('legend')?.querySelector('.legend-head')?.insertAdjacentHTML('afterend','<div id="atlasTools"></div>')
+ el('mapFrame').insertAdjacentHTML('beforeend','<div id="paintDock"></div>')
 }
 if(editable){
+
  el('atlasTools')?.insertAdjacentHTML('beforeend','<button type="button" class="atlas-edit" id="editMapObjects">✎ Редактировать карту</button>')
  el('stateCardBody')?.insertAdjacentHTML('beforebegin','<button type="button" class="atlas-edit" id="editSelectedCountry">✎ Править страну</button>')
  top.insertAdjacentHTML('beforeend','<button type="button" class="atlas-edit" id="editWikiPage" aria-pressed="false">✎ Править страницу</button>')
@@ -55,6 +58,8 @@ function refresh(){
  const [tab,sub,part]=window.KG.route.parts
  if(tab==='map'&&remoteEditor&&el('atlasTools')){
   el('atlasTools').innerHTML=state.editorLink({hash:location.hash,edit:'map',label:'Редактировать карту ↗'})||''
+  const country=window.KG.route.parts[3]
+  el('paintDock').innerHTML=state.editorLink({hash:'#map/earth/flat'+(/^\d+$/.test(country)?'/'+country:''),edit:'paint',label:'Кисть и карандаш ↗'})
  }
  const key=tab==='wiki'?`#wiki/${sub}`:'#'+tab
  for(const a of document.querySelectorAll('#rail .rail-links a,.library-tabs a,.rule-tabs a')){

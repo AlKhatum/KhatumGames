@@ -10,7 +10,7 @@ export function editorLink({hash=globalThis.location?.hash||'#home',edit,label='
  target.hash=hash
  target.searchParams.set('edit',edit||(route==='map'?'map':atlas||route==='home'?'page':'panel'))
  if(unit!=null&&String(unit).length<=120)target.searchParams.set('unit',String(unit))
- if(route==='map'){
+ if(route==='map'&&edit!=='paint'){
   const search=new URLSearchParams(globalThis.location?.search)
   for(const key of ['satellite','fleet','conflict']){
    const value=search.get(key)

@@ -279,6 +279,9 @@
   // ---------- состояние ----------
   let config = null, state = null, loadedStamp = "";
   let gm = false, dirty = false, terrDirty = false, provDirty = false, selProv = null, provReady = false;
+  // The local portal enables only raster tools. The legacy wiki/admin session stays off.
+  let painting = null;
+  const canPaint = () => gm || !!painting;
   const provPaths = new Map(), provEls = {}, provLbl = {};
   function setProvPath(id, d) {
     id = String(id); provPaths.set(id, d || "");
@@ -1102,7 +1105,14 @@
     pushUndo({ kind: "entity", col, id: String(id), before: clone(before), after: clone(after) });
     setEntity(col, String(id), clone(after));
   }
-  function pushUndo(entry) { undoStack.push(entry); if (undoStack.length > 200) undoStack.shift(); redoStack.length = 0; updUndo(); markDirty(entry); }
+  function pushUndo(entry) {
+    undoStack.push(entry);
+    if (undoStack.length > 200) {
+      const oldest = undoStack.shift();
+      if (painting) painting.start = oldest;
+    }
+    redoStack.length = 0; updUndo(); markDirty(entry);
+  }
   function applyEntry(entry, back) {
     if (entry.kind === "entity") setEntity(entry.col, entry.id, clone(back ? entry.before : entry.after));
     else if (entry.kind === "paint") { (entry.stroke.wide ? P : T).apply(entry.stroke, back); recomputeAny(entry.stroke); }
@@ -1116,8 +1126,13 @@
     dirty = true;
     const mark = e => { if (e.kind === "paint") { if (e.stroke.wide) provDirty = true; else terrDirty = true; } else if (e.kind === "multi") e.items.forEach(mark); };
     if (entry) mark(entry);
-    $("gmDirty").classList.remove("hidden");
-    scheduleDraft();
+    if (painting) {
+      if ((undoStack.at(-1) || painting.start) === painting.saved) dirty = terrDirty = provDirty = false;
+      painting.changed(dirty);
+    } else {
+      $("gmDirty").classList.remove("hidden");
+      scheduleDraft();
+    }
     if (entry && touchesPaint(entry)) { globeIdsDirty = true; citiesChanged(); } // границы сменились — у городов могла смениться страна, а глобусу нужны новые растры
   }
   function recomputeAny(stroke) {
@@ -1218,7 +1233,7 @@
     sel.replaceChildren(...Object.entries(state.countries).map(([id, c]) => ({ id, n: window.KG.lines.oneLine(c.name) })).sort((a, b) => a.n.localeCompare(b.n, "ru")).map(c => { const o = document.createElement("option"); o.value = c.id; o.textContent = c.n; return o; }));
   }
   $("logoutBtn").onclick = logout;
-  window.addEventListener("beforeunload", e => { if (gm && dirty) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", e => { if (canPaint() && dirty) { e.preventDefault(); e.returnValue = ""; } });
 
   async function setupToken() {
     const t = await ask("Токен GitHub для публикации", "", {
@@ -1346,18 +1361,64 @@
   const HINT_ERASE_PROV = "Ластик по провинциям: клик стирает провинцию под курсором целиком, протяжка — все провинции на пути (одним шагом Ctrl+Z). С галочкой «Не трогать соседей» стирается только страна, с которой начали, без неё — вся территория в провинции. В режиме «Провинции» земля снимается с провинции. Правая кнопка — двигать карту.";
   const PAINT = ["brush", "pencil", "eraser", "fill", "picker"];
   const MEASURE = ["ruler", "compass"];
+  const painter = {
+    async open(changed, country) {
+      await mapReady;
+      await ensureProvinces();
+      if (gm || painting || viewMode === "globe" || body !== "earth") return false;
+      painting = { changed, start: null, saved: null, busy: false };
+      const id = country || (sel?.col === "countries" && sel.id);
+      if (id && state.countries[id]) setBrushCountry(id);
+      selProv = null; select(null);
+      for (const id of ["countries", "borders"]) battlefield.show(id);
+      setTool("brush");
+      return true;
+    },
+    get active() { return !!painting; },
+    get busy() { return !!painting?.busy; },
+    async save(write) {
+      if (!painting || painting.busy || !dirty || stroke) return false;
+      painting.busy = true;
+      frame.inert = true;
+      try {
+        const layers = {};
+        if (terrDirty) layers.territories = await T.toIdsBlob();
+        if (provDirty) layers.provinces = await P.toIdsBlob();
+        const { updated } = await write(loadedStamp, layers);
+        state.updated = loadedStamp = updated;
+        if (terrDirty) for (const city of Object.values(state.cities)) setCityCc(city);
+        painting.saved = undoStack.at(-1) || painting.start;
+        dirty = terrDirty = provDirty = false;
+        painting.changed(false);
+        return true;
+      } finally {
+        frame.inert = false;
+        painting.busy = false;
+      }
+    },
+    close() {
+      if (!painting || painting.busy || stroke) return;
+      const discard = dirty;
+      painting = null;
+      dirty = terrDirty = provDirty = false;
+      undoStack.length = redoStack.length = 0;
+      updUndo(); setTool("pan");
+      if (discard) location.reload();
+    }
+  };
   function setTool(t) {
-    if (!gm && !MEASURE.includes(t)) t = "pan";
+    if (!gm && !MEASURE.includes(t) && !(painting && PAINT.includes(t))) t = "pan";
     if (viewMode === "globe" && t !== "pan") t = "pan";
     if (tool === "ruler" && t !== "ruler") finishRuler();
     tool = t;
     frame.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("active", b.dataset.tool === t));
     viewport.className = "viewport tool-" + t;
     if (typeof placeSizeBar === "function") placeSizeBar();
-    $("brushBar").classList.toggle("hidden", !gm || !PAINT.includes(t) || t === "picker");
+    $("brushBar").classList.toggle("hidden", !canPaint() || !PAINT.includes(t) || t === "picker");
     // панель инструментов опускается под панель кисти, если та переносится на несколько строк
     requestAnimationFrame(() => { const bb = $("brushBar"); frame.style.setProperty("--bbh", bb.classList.contains("hidden") ? "0px" : bb.offsetHeight + "px"); });
-    $("hint").textContent = viewMode === "globe" ? HINT_GLOBE : MEASURE.includes(t) ? HINTS[t] : gm ? HINTS[t] || "" : "Левая кнопка мыши — двигать карту (карта бесшовная, листается по кругу), колесо — масштаб. Клик по стране выбирает её, статья — кнопкой «Статья» в легенде; по значку города — карточка города — карточка города.";
+    $("hint").textContent = viewMode === "globe" ? HINT_GLOBE : MEASURE.includes(t) ? HINTS[t] : canPaint() ? HINTS[t] || "" : "Левая кнопка мыши — двигать карту. Колесо — масштаб. Клик по стране выбирает её, по значку города открывает карточку.";
+    if (painting && t === "pan") $("hint").textContent = "Перетаскивайте карту мышью. Кисть — B, карандаш — P. Сохранить — Ctrl+S.";
     const sz = $("bbSize");
     if (t === "pencil") { sz.max = 4; sz.value = pencilSize; } else { sz.max = 120; sz.value = brushSize; }
     $("bbSizeVal").textContent = sz.value;
@@ -1372,8 +1433,8 @@
     $("bbErase").classList.toggle("hidden", !er);
     $("bbSizeBox").classList.toggle("hidden", ep);
     viewport.classList.toggle("erase-prov", ep);
-    cursorEl.style.display = gm && ["brush", "pencil", "eraser"].includes(tool) && !ep ? "" : "none";
-    if (er && gm && viewMode !== "globe") $("hint").textContent = ep ? HINT_ERASE_PROV : HINTS.eraser;
+    cursorEl.style.display = canPaint() && ["brush", "pencil", "eraser"].includes(tool) && !ep ? "" : "none";
+    if (er && canPaint() && viewMode !== "globe") $("hint").textContent = ep ? HINT_ERASE_PROV : HINTS.eraser;
     // стирать по провинциям вслепую неудобно — показываем их границы
     if (ep) { const l = flat.find(x => x.id === "provBorders"); if (l && !isVisible(l)) { ui.vis.provBorders = true; applyLayer(l); buildLayerList(); saveUi(); } }
     updateCursorSize();
@@ -1560,7 +1621,7 @@
     recomputeAny(res);
     pushUndo({ kind: "paint", stroke: res });
     // у новой страны/провинции ставим подпись туда, где её начали рисовать
-    if (st.v && !st.hadBox) {
+    if (gm && st.v && !st.hadBox) {
       const col = E === P ? "provinces" : "countries";
       const c = state[col][String(st.v)], lp = E.labelPoint(st.v);
       if (c && lp) { const a = clone(c); a.label = lp; setEntity(col, String(st.v), a); }
@@ -1590,7 +1651,7 @@
   function setBrushProv(id) {
     brushProv = String(id);
     const pr = state.provinces[brushProv];
-    $("bbProv").textContent = pr ? "Провинция: " + window.KG.lines.oneLine(pr.name) : "Провинция не выбрана";
+    $("bbProv").textContent = pr ? "Провинция · " + window.KG.lines.oneLine(pr.name) : "Выберите провинцию через Alt + клик";
   }
   function syncBrushMode() {
     const pm = provMode();
@@ -1627,7 +1688,7 @@
     if (tool === "ruler") { rulerAdd(p); return; }
     if (tool === "pan" && forcesTabOpen()) { clickZone(p); return; } // вкладка «Войска»: клик выбирает зону
     if (tool === "compass") return;
-    if (!gm || tool === "pan") {
+    if (!canPaint() || tool === "pan") {
       const pid = P.ids ? P.at(p[0], p[1]) : 0;
       const provOn = isVisible(flat.find(x => x.id === "provBorders"));
       selProv = provOn && pid && state.provinces[String(pid)] ? String(pid) : null;
@@ -1699,7 +1760,7 @@
     const panButton = spaceDown;
     const noPan = false;
     if (!panButton && tool === "compass") { compassStart(p); drag = { kind: "compass" }; holdWrap = true; return; }
-    if (gm && !panButton && ["brush", "pencil", "eraser"].includes(tool)) {
+    if (canPaint() && !panButton && ["brush", "pencil", "eraser"].includes(tool)) {
       if (e.altKey) { pick(p); return; }
       if (startStroke(p)) { drag = { kind: "paint" }; holdWrap = true; }
       return;
@@ -1714,7 +1775,7 @@
   viewport.addEventListener("pointermove", e => {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = toMap(e);
-    if (gm && cursorEl.style.display !== "none") { cursorEl.setAttribute("cx", p[0]); cursorEl.setAttribute("cy", p[1]); }
+    if (canPaint() && cursorEl.style.display !== "none") { cursorEl.setAttribute("cx", p[0]); cursorEl.setAttribute("cy", p[1]); }
     if (tool === "ruler" && ruler && !drag) { ruler.cursor = p; renderMeasure(); }
     if (pinch && pointers.size === 2) {
       const [a, b] = [...pointers.values()], r = viewport.getBoundingClientRect();
@@ -1766,17 +1827,18 @@
 
   window.addEventListener("keydown", e => {
     if (!$("page-map").classList.contains("active")) return;
+    if (painting && (painting.busy || stroke || viewMode === "globe" || body !== "earth" || document.querySelector("dialog[open]"))) return;
     if (document.body.classList.contains("moon-mode")) return; // на Луне свои клавиши
     if (e.target.matches && (e.target.matches("input, textarea, select") || e.target.isContentEditable)) return;
     if (!$("modal").classList.contains("hidden")) return;
     if (e.key === "Escape" && popCity) closeCityPop();
     else if (e.key === "Escape" && !stateCard.classList.contains("hidden") && sel) { stateCardClosed = sel.id; stateCard.classList.add("hidden"); if (!gm) return; }
-    if (e.code === "Space") { spaceDown = true; if (gm) e.preventDefault(); }
+    if (e.code === "Space") { spaceDown = true; if (canPaint()) e.preventDefault(); }
     if (MEASURE.includes(tool)) {
       if (e.key === "Enter") { finishRuler(); return; }
       if (e.key === "Escape") { ruler = null; circleDraft = null; renderMeasure(); return; }
     }
-    if (!gm) return;
+    if (!canPaint()) return;
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "я")) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if ((e.ctrlKey || e.metaKey) && (k === "y" || k === "н")) { e.preventDefault(); redo(); return; }
@@ -1786,11 +1848,11 @@
       sz.value = Math.max(+sz.min, Math.min(+sz.max, +sz.value + (up ? 1 : -1) * Math.max(1, Math.round(+sz.value * 0.15))));
       sz.dispatchEvent(new Event("input")); return;
     }
-    if (e.key === "Escape") { selProv = null; select(null); return; }
+    if (e.key === "Escape") { selProv = null; select(null); if (painting) setTool("pan"); return; }
     if ((e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_") && sizeTargets.some(sbEnt) && tool === "pan") {
       bumpSize(sizeTargets.filter(sbEnt)[0], e.key === "-" || e.key === "_" ? -1 : 1); return;
     }
-    if (e.key === "Delete" && sel) { if (sel.col === "countries") deleteCountry(sel.id); else commit(sel.col, sel.id, state[sel.col][sel.id], null); return; }
+    if (gm && e.key === "Delete" && sel) { if (sel.col === "countries") deleteCountry(sel.id); else commit(sel.col, sel.id, state[sel.col][sel.id], null); return; }
     const map = { v: "pan", м: "pan", b: "brush", и: "brush", p: "pencil", з: "pencil", e: "eraser", у: "eraser", g: "fill", п: "fill", i: "picker", ш: "picker", c: "city", с: "city", n: "label", т: "label", d: "erase", в: "erase" };
     if (map[k]) setTool(map[k]);
   });
