@@ -38,6 +38,13 @@ const ready=recover()
 export async function api(path,body){
  if(body!==undefined)throw Error('На GitHub Pages доступен только просмотр.')
  await ready
+ if(path.startsWith('/card-files/')){
+  const id=path.slice('/card-files/'.length)
+  if(!/^\d+$/.test(id)||!reader?.cards?.[id]||(reader.id!=='gm'&&reader.id!==id))throw Error('Доступно только владельцу и ГМу.')
+  const record=reader.cardFiles?.[id]||{owner:id,items:[]}
+  if(record.owner!==id)throw Error('Не удалось открыть приложение.')
+  return record
+ }
  if(path.startsWith('/forces/')){
   const id=path.slice(8)
   if(!/^\d+$/.test(id)||!reader?.forces[id])throw Error('Доступно только владельцу и ГМу.')

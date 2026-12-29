@@ -1963,6 +1963,7 @@
     if (!globeHi && globe.zoom > GLOBE_HI_ZOOM) globeUpgrade();
     updateSats();
     globe.render();
+    battlefield.afterGlobe.forEach(fn=>fn(globe));
     renderSatInfo();
   }
   // анимация спутников, пока открыт глобус
@@ -1983,7 +1984,7 @@
     globeLoop = requestAnimationFrame(tick);
   }
   function updateSats() {
-    globe.sats = satUi;
+    globe.sats = satUi.scope ? { ...satUi, items: satUi.items.filter(it=>satUi.scope(it)) } : satUi;
     // Кольца орбит (сотни точек на спутник) зависят от времени только через вращение Земли (≈0,004° в секунду модели),
     // поэтому пересчитываем их, когда модельное время ушло больше чем на 20 с (а для Луны — на 120 с), а не в каждом кадре.
     let moonRing = satUi.moon && satUi.moon.ring;
@@ -2046,6 +2047,10 @@
     for (const id in state.countries) {
       const c = state.countries[id], a = on ? allyOf(c) : null;
       cx.fillStyle = on ? (a ? a.color : "#3a3346") : c.color; pal[id] = cx.fillStyle; // слой «Союзы»: цвет союза, вне союзов — тёмный
+      if (!on && battlefield.actors.has(id) && /^#[a-f0-9]{6}$/i.test(pal[id])) {
+        const base=pal[id], tint=battlefield.tint;
+        pal[id]="#"+[1,3,5].map(k=>Math.round(parseInt(base.slice(k,k+2),16)*.62+parseInt(tint.slice(k,k+2),16)*.38).toString(16).padStart(2,"0")).join("");
+      }
       const ll = Geo.toLL(c.label[0], c.label[1]);
       labels.push({ id, name: c.name, lat: ll[0], lon: ll[1], size: c.size * fk("country") });
     }
@@ -2074,10 +2079,11 @@
       syncGlobe(!globeIdsOk || globeIdsDirty);
       globe.invalidate();
       rebuildSatItems(); buildSatList(); buildTypeList(); buildDebrisList();
-      satUi.time = Date.now();
+      if(!window.KGConflictLayer || !satUi.clockStarted){satUi.time=Date.now();satUi.clockStarted=true;}
       startLoop();
       if (globeReady) globeReady.then(globeDirty);
     }
+    window.dispatchEvent(new CustomEvent("earth-view",{detail:mode}));
     setTool(mode === "globe" ? "pan" : tool);
   }
   // ---------- Солнечная система → объект (Земля, Луна) → привычная карта / проекция шара ----------
@@ -2445,7 +2451,9 @@
   function selectSat(id, center) {
     satUi.sel = id; markSatRows();
     const it = satUi.items.find(x => x.s.id === id);
-    if (center && it && it.pos && globe) { globe.lat = Math.max(-1.3, Math.min(1.3, it.pos.lat * Math.PI / 180)); globe.lon = it.pos.lon * Math.PI / 180; }
+    if (center && it && it.pos && viewMode==="globe" && globe) {
+      globe.lat = Math.max(-1.5, Math.min(1.5, it.pos.lat * Math.PI / 180)); globe.lon = it.pos.lon * Math.PI / 180;
+    }
     globeDirty();
   }
   function renderSatInfo() {
@@ -2505,7 +2513,7 @@
       // сначала спутники
       let best = null, bd = 12;
       for (const it of satUi.items) {
-        if (!it.on || !it.screen) continue;
+        if (!it.on || !it.screen || (satUi.scope&&!satUi.scope(it))) continue;
         const d = Math.hypot(it.screen[0] - mx, it.screen[1] - my);
         if (d < bd) { bd = d; best = it; }
       }
@@ -3078,6 +3086,20 @@
     commit("currencies", id, before, val);
   }
   const battlefield = {
+    afterGlobe: [], globeDirty, selectSat,
+    actors:new Set(), tint:"#ff8573",
+    highlight(ids,color){
+      this.actors=new Set(ids);this.tint=color;
+      if(globe && viewMode==="globe"){syncGlobe(false);globe.invalidate();globeDirty();}
+    },
+    get globeMode(){return viewMode==="globe"},
+    lookAt(x,y,zoom){
+      if(viewMode!=="globe"||!globe)return;
+      const [lat,lon]=Geo.toLL(x,y);
+      satUi.follow=false; $("satFollow").checked=false;
+      globe.lat=lat*Math.PI/180;globe.lon=lon*Math.PI/180;
+      globe.zoom=zoom||Math.max(1.6,globe.zoom);globeDirty();
+    },
     toMap, centerOn, afterView, ensureProvinces, shape:id=>paths.get(String(id)), provincePath:id=>provPaths.get(String(id)),
     show(id,on=true){const layer=flat.find(l=>l.id===id); if(!layer)return;ui.vis[id]=on;if(layer._cb)layer._cb.checked=on;applyLayer(layer);saveUi()},
     province(x,y){return P.ids?P.at(x,y):0}

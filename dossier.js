@@ -8,12 +8,53 @@ function indexOfPower(directory,gm){
  const live=directory.filter(c=>!c.archived).sort((a,b)=>a.rank-b.rank)
  return `<div class="page-head"><small class="kicker">Государства и территории · ${live.length} действующих</small><h1>Индекс национальной мощи</h1></div>
  <div class="catalog-tools"><nav class="manage-tabs"><a href="#states">Каталог</a><a class="active" href="#states/rating">Рейтинг</a><a href="#states/archive">Архив</a></nav><input id="findCountry" type="search" placeholder="Поиск по названию" aria-label="Поиск в списке"></div>
- <div class="panel"><p>Места и ИНМ сопоставлены со стартовым предложением до учёта первого хода. Положительное движение места означает подъём в рейтинге.</p><div class="scroll"><table class="turn-ranking"><thead><tr><th>Место</th><th>Государство</th><th>Было</th><th>ИНМ</th><th>Δ ИНМ</th><th>Δ места</th></tr></thead><tbody>
+ <div class="panel"><p>${live[0]?.comparison?'Изменения рассчитаны от начала II квартала 2200 года.':'Места и ИНМ сопоставлены со стартовым предложением до учёта первого хода.'} Положительное движение места означает подъём в рейтинге.</p><div class="scroll"><table class="turn-ranking"><thead><tr><th>Место</th><th>Государство</th><th>Было</th><th>ИНМ</th><th>Δ ИНМ</th><th>Δ места</th></tr></thead><tbody>
  ${live.map(c=>`<tr class="entry" data-query="${esc(c.name+' '+c.region)}"><td>${c.rank}</td><td><a href="${gm?'#card/'+c.id:'/KhatumGames/atlas.html#wiki/lore/states/'+c.article}">${flag(c)} ${esc(c.name)}</a></td><td>${show(c.previous?.[1])}</td><td><b>${show(c.score)}</b></td><td>${c.previous?delta(c.score-c.previous[1]):'—'}</td><td>${c.previous?delta(c.previous[0]-c.rank):'—'}</td></tr>`).join('')}</tbody></table></div><p id="noMatch" hidden>Совпадений нет.</p></div>`
 }
 function delta(n){
  n=Math.round(n*100)/100
  return `<span class="${n>0?'gain':n<0?'loss':'muted'}">${n>0?'+':''}${show(n)}</span>`
+}
+export function renderCardFiles(items){
+ const line=x=>{
+  if(x.rows){
+   const [head,...rows]=x.rows
+   return '<div class="scroll"><table><thead><tr>'+head.map(t=>'<th scope="col">'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(t=>'<td>'+esc(t)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+  }
+  return x.heading?'<h4>'+esc(x.text)+'</h4>':'<p>'+esc(x.text)+'</p>'
+ }
+ return '<details class="panel private-papers"><summary>Закрытые материалы · II квартал 2200 <small>Только для владельца и ГМа　·　'+items.length+'</small></summary>'+
+  items.map(d=>'<details class="private-file"><summary><small>'+esc(d.kind)+'</small> '+esc(d.title)+'</summary>'+d.blocks.map(line).join('')+'</details>').join('')+'</details>'
+}
+export async function showCardFiles(root,api){
+ const slot=root.querySelector('[data-papers]')
+ if(!slot)return
+ const id=slot.dataset.papers
+ try{
+  const result=await api('/card-files/'+id)
+  if(!slot.isConnected||result.owner!==id||!result.items.length)return
+  slot.innerHTML=renderCardFiles(result.items)
+  slot.hidden=false
+ }catch{
+  if(slot.isConnected){slot.hidden=false;slot.textContent='Не удалось загрузить закрытые материалы. Обновите карточку.'}
+ }
+}
+function secondQuarter(c,gm){
+ const r=c.secondReview,a=c.secondAudit
+ if(!r)return ''
+ const fmt=v=>typeof v==='number'?show(v):esc(v||'—')
+ const notes=items=>items.map(t=>'<p>'+esc(t)+'</p>').join('')
+ const outcome=({title,fact,next,section})=>`<details class="recap"><summary>${esc(title)}</summary><p>${esc(fact)}</p>${next?'<p><small>'+esc(next)+'</small></p>':''}${Number.isInteger(section)?'<a href="#news/2200-q2/'+section+'">К разделу сводки →</a>':''}</details>`
+ const stats=r.fields.map(v=>`<tr><td>${esc(v.label)}</td><td>${fmt(v.from)}</td><td>${typeof v.from==='number'&&typeof v.to==='number'?delta(v.key==='rank'?v.from-v.to:v.to-v.from):'→'}</td><td>${fmt(v.to)}</td></tr>`).join('')
+ return `<details class="panel corporate recap" open><summary>Итоги II квартала 2200 <span>На момент открытия III квартала</span></summary>
+ <p><a href="#news/2200-q2">Сводка второго хода</a>　·　<a href="#wall/2200-q2">Архив публикаций</a></p>
+ <div class="scroll"><table><thead><tr><th>Показатель</th><th>Начало II кв.</th><th>Изменение</th><th>Начало III кв.</th></tr></thead><tbody>${stats}</tbody></table></div>
+ ${notes(r.budget)}
+ ${r.military.length?'<h3>Вооружённые силы и потери</h3>'+notes(r.military):''}
+ ${r.events.length?'<h3>События и сроки проектов</h3>'+r.events.map(outcome).join(''):''}
+ </details>`+(gm&&a?`<details class="panel corporate recap"><summary>Основания и оценки · II квартал <span>Только для ГМа</span></summary>
+ ${a.adjustments.map(x=>`<p><b>${esc(x.label)}　${fmt(x.from)} → ${fmt(x.to)}</b> <small>${esc(x.kind)}</small><br>${esc(x.reason)}</p>`).join('')}${notes(a.notes)}
+ </details>`:'')
 }
 function retrospective(c,gm){
  if(!c.review)return ''
@@ -21,12 +62,12 @@ function retrospective(c,gm){
  const fields=c.log.find(x=>x.reason==='I квартал 2200 · итоги по решениям ГМа')?.changes.filter(x=>x.key!=='checked')||[]
  const values=[{label:'Индекс мощи',from:r.previous[1],to:r.opening[1]},{label:'Место',from:r.previous[0],to:r.opening[0]},...fields.map(x=>({...x,label:measures.find(z=>z[0]===x.key)?.[1]||details.find(z=>z[0]===x.key)?.[1]||x.key})),...r.flows]
  const fmt=v=>typeof v==='number'?show(v):esc(v||'—')
- return `<details class="panel corporate recap" open><summary>Итоги I квартала 2200 <span>На момент открытия II квартала</span></summary>
+ return `<details class="panel corporate recap" ${c.secondReview?'':'open'}><summary>Итоги I квартала 2200 <span>На момент открытия II квартала</span></summary>
  ${r.fleet?'<p>'+esc(r.fleet)+'</p>':''}
  <div class="scroll"><table><thead><tr><th>Показатель</th><th>До сверки</th><th>Изменение</th><th>Начало II кв.</th></tr></thead><tbody>
  ${values.map(x=>`<tr><td>${esc(x.label)}</td><td>${fmt(x.from)}</td><td>${typeof x.from==='number'&&typeof x.to==='number'?delta(x.to-x.from):'→'}</td><td>${fmt(x.to)}</td></tr>`).join('')}</tbody></table></div>
  ${r.projects.length?'<h3>В работе и на контроле</h3>'+r.projects.map(x=>`<p><b>${esc(x.title)}</b> · ${esc(x.state)}<br><small>${esc(x.next)}</small></p>`).join(''):''}
- </details>`+(gm&&a?`<details class="panel corporate recap"><summary>Основания и оценки <span>Только для ГМа</span></summary>
+ </details>`+(gm&&a?`<details class="panel corporate recap"><summary>Основания и оценки · I квартал <span>Только для ГМа</span></summary>
  ${a.notes.map(t=>'<p>'+esc(t)+'</p>').join('')}
  ${a.adjustments.map(x=>`<p><b>${esc(x.label)}　${fmt(x.from)} → ${fmt(x.to)}</b> <small>${esc(x.kind)} · ${esc(x.source)}</small><br>${esc(x.reason)}</p>`).join('')||'<p>Прямых поправок к цифрам нет.</p>'}
  ${a.confidential.length?'<h3>Закрытая сверка ГМа</h3>'+a.confidential.map(x=>`<p><b>${esc(x.title)}</b> · ${esc(x.status)}<br>${esc(x.impact)}</p>`).join(''):''}
@@ -41,7 +82,7 @@ function catalogue(directory,gm,group){
  return `<div class="page-head"><small class="kicker">Справочник мира · ${directory.length} записей</small><h1>Государства</h1></div>
  <div class="recruit"><b>Набор игроков закрыт</b><span>Регистрация за незанятые государства возможна только с разрешения ГМа. Зависимые территории не участвуют в наборе.</span></div>
  <div class="catalog-tools"><nav class="manage-tabs"><a href="#states/rating">Рейтинг ИНМ</a>${groups.map(([id,text])=>`<a href="#states/${id}" class="${id===group?'active':''}">${text} · ${directory.filter(x=>selected(x)===id).length}</a>`).join('')}</nav><input id="findCountry" type="search" placeholder="Поиск по названию или региону" aria-label="Поиск в списке"></div>
- <div class="panel state-list">${directory.filter(c=>selected(c)===group).map(c=>`<div class="state entry" data-query="${esc(c.name+' '+c.region)}">${flag(c)}<div><a href="/KhatumGames/atlas.html#wiki/lore/states/${c.article}"><b>${esc(c.name)}</b></a><small>${c.archived?'Прекратили существование · без места':esc(c.territory||c.region)+' · ИНМ '+show(c.score)+' · № '+c.rank}${c.leader?' · '+esc(c.leader):''}${c.capital?' · '+esc(c.capital):''}${c.onMap?` · <a href="${linkTo(c)}">На карте ↗</a>`:''}</small></div>
+ <div class="panel state-list">${directory.filter(c=>selected(c)===group).map(c=>`<div class="state entry" data-query="${esc(c.name+' '+c.region)}">${flag(c)}<div><a href="/KhatumGames/atlas.html#wiki/lore/states/${c.article}"><b>${esc(c.name)}</b></a><small>${c.archived?esc(c.archiveLabel||'Прекратили существование')+' · без места':esc(c.territory||c.region)+' · ИНМ '+show(c.score)+' · № '+c.rank}${c.leader?' · '+esc(c.leader):''}${c.capital?' · '+esc(c.capital):''}${c.onMap?` · <a href="${linkTo(c)}">На карте ↗</a>`:''}</small></div>
  ${gm?`<a class="tag" href="#card/${c.id}">Карточка →</a>`:`<span class="tag">${c.archived?'Архив':c.active?'Занято':c.territory?'Вне набора':'По разрешению ГМа'}</span>`}</div>`).join('')}<p hidden id="noMatch">В этом разделе совпадений нет.</p></div>`
 }
 function adjustments(c,full=false){
@@ -49,7 +90,7 @@ function adjustments(c,full=false){
  <div class="edit-grid">${measures.map(([id,label,max,step])=>`<label>${label}<span><b>${show(c[id])}</b> → <input type="number" aria-label="${label}" min="0" max="${max}" step="${step}" data-value="${id}" value="${c[id]??''}" placeholder="—" ${c[id]!=null?'required':''}></span></label>`).join('')}</div>
  ${full?`<div class="edit-grid">${details.map(([key,label])=>`<label>${label}<textarea rows="${['special','message'].includes(key)?3:1}" data-value="${key}" maxlength="3500">${esc(c[key])}</textarea></label>`).join('')}</div>
  <label>Военная заметка · только для ГМа<textarea id="staffMemo" rows="3" maxlength="3500" placeholder="Фактический состав и закрытые сведения">${esc(c.staff.memo)}</textarea></label>
- <label><input type="checkbox" data-value="checked" ${c.checked?'checked':''}> Итоги I квартала сверены с ВК</label>
+ <label><input type="checkbox" data-value="checked" ${c.checked?'checked':''}> Итоги ${c.secondReview?'II':'I'} квартала сверены с ВК</label>
  <label>Причина изменения показателей · видна игроку<input id="reason" maxlength="500" placeholder="Например, итоги I квартала с игровой стены ВК"></label>`:''}
  <div class="change-preview" role="status"></div></div>`
 }
@@ -106,7 +147,7 @@ function dossier(state,directory,id){
  const c=state.cards[gm?id:state.country]||Object.values(state.cards)[0]
  if(!c)return ''
  const country=directory.find(x=>x.id===c.id)
- if(c.archived)return `<div class="page-head"><small class="kicker">Архив · I квартал 2200</small><h1>${esc(c.name)}</h1></div><section class="panel"><h2>Прекратили существование</h2><p>Карточка выведена из рейтинга и всех новых начислений. Гражданские активы учтены у получателя.</p><div class="buttons"><a href="#card/${c.successor}">${esc(state.cards[c.successor].name)} →</a><a href="#states/archive">Архив</a></div><h3>До передачи · исторические значения</h3>${measures.map(([k,label])=>`<div class="summary-row"><span>${esc(label)}</span><b>${show(c.audit.prior[k])}</b></div>`).join('')}<p>Прежний военный состав не зачисляется получателю автоматически. Данные не участвуют в суммах по миру.</p></section>`
+ if(c.archived)return `<div class="page-head"><small class="kicker">Архив · ${c.archiveLabel?'II':'I'} квартал 2200</small><h1>${esc(c.name)}</h1></div><section class="panel"><h2>${esc(c.archiveLabel||'Прекратили существование')}</h2><p>Карточка выведена из рейтинга и всех новых начислений. Гражданские активы учтены у получателя.</p><div class="buttons"><a href="#card/${c.successor}">${esc(state.cards[c.successor].name)} →</a><a href="#states/archive">Архив</a></div><h3>До передачи · исторические значения</h3>${measures.map(([k,label])=>`<div class="summary-row"><span>${esc(label)}</span><b>${show(c.audit.prior[k])}</b></div>`).join('')}<p>${esc(c.audit?.transfer||'Прежний военный состав не зачисляется получателю автоматически.')} Данные не участвуют в суммах по миру.</p></section>`
  const posts=state.posts.filter(p=>p.country===c.id)
  const own=posts.filter(p=>p.period===period(state.world))
  return `<div class="dossier">
@@ -115,7 +156,7 @@ function dossier(state,directory,id){
  <section class="country-banner"><div class="country-emblem">${flag(country)}</div><div><h1>${esc(c.name)}</h1><p>${esc([c.capital,c.form,c.regime].filter(Boolean).join(' · '))}</p><small>${esc([c.leader,c.vector].filter(Boolean).join(' · '))}</small></div>
  <div class="card-actions">${gm&&!state.readOnly?`<a class="primary" href="#card/${c.id}/edit" id="openFields">Изменить показатели</a>`:''}
  <a href="${linkTo(country)}">${country.onMap?'Открыть карту':'Открыть статью'} ↗</a></div></section>
- ${!c.checked?'<div class="check-pending">Ожидает сверки с ВК · I квартал прошёл на стене группы. Сейчас действуют предложенные стартовые значения II квартала с правками ГМа.</div>':'<div class="check-pending verified">ГМ сверил итоги I квартала с ВК.</div>'}
+ ${!c.checked&&c.secondReview?'<div class="check-pending">ГМ повторно проверяет итоги II квартала.</div>':!c.checked?'<div class="check-pending">Ожидает сверки с ВК · I квартал прошёл на стене группы. Сейчас действуют предложенные стартовые значения II квартала с правками ГМа.</div>':c.secondReview?'<div class="check-pending verified">Итоги II квартала учтены. Начисления III квартала проведены.</div>':'<div class="check-pending verified">ГМ сверил итоги I квартала с ВК.</div>'}
  ${gm&&!state.readOnly&&location.hash.endsWith('/edit')?`<form id="cardForm" class="panel"><h2>Открытые сведения</h2>
  <div class="edit-grid"><label>Название государства<input id="publicName" required maxlength="150" value="${esc(c.name)}"></label>
  <label>Флаг<input id="publicFlag" type="file" accept="image/png,image/webp,image/jpeg"></label>
@@ -126,13 +167,15 @@ function dossier(state,directory,id){
  <div class="panel card-measures">${measures.slice(0,10).map(([key,label,max])=>`<div data-metric="${key}"><small>${label}</small><b>${show(c[key])}</b>${(max===100||max===10||key==='av')&&c[key]!=null?`<div class="metric-track"><i style="width:${Math.min(100,c[key]*100/max)}%"></i></div>`:''}</div>`).join('')}</div>
  <div class="power-line"><span>Прямые сборы　<b>${show(c.industry.income)}</b></span><span>Свободно в казне　<b>${show(c.treasury-(c.reserved||0))}</b></span><span>Ремонт флота　<b>${c.damaged||0}</b> · вне ремонта　<b>${c.ships-(c.damaged||0)}</b></span></div>
  ${overview(c,gm,state.forceUpdates?.[c.id])}
+ <div hidden data-papers="${esc(c.id)}"></div>
+ ${secondQuarter(c,gm)}
  ${retrospective(c,gm)}
  <div class="card-columns"><div>
  <section class="panel"><h2>Архив хода</h2>
  <p>${own.length?'Публикаций за квартал · '+own.length:'За этот квартал в архиве пока нет публикаций.'}</p>
  ${own.map(x=>`<a class="case-row" href="#wall/${x.id}"><b>${esc(x.title)}</b><small>${x.verdict?'Есть вердикт':'Публикация'} →</small></a>`).join('')}
  <div class="buttons"><a href="#wall">Архив ВК</a></div></section>
- ${posts.some(x=>x.origin==='vk-q1')?'<section class="panel"><h2>Публикации I квартала</h2>'+posts.filter(x=>x.origin==='vk-q1').map(p=>'<a class="case-row" href="#wall/'+p.id+'">'+esc(p.title)+' →</a>').join('')+'</section>':''}
+ ${[...new Set(posts.filter(x=>x.origin?.startsWith('vk-')).map(x=>x.period))].map(label=>'<section class="panel"><h2>Публикации · '+esc(label)+'</h2>'+posts.filter(x=>x.period===label&&x.origin?.startsWith('vk-')).map(p=>'<a class="case-row" href="#wall/'+p.id+'">'+esc(p.title)+' →</a>').join('')+'</section>').join('')}
  <section class="panel"><h2>Последние изменения</h2>${c.log.slice(0,6).map(x=>`<h3>${esc(x.reason)}</h3>${changesView(x.changes)}`).join('')||'<p>Изменений в карточке пока нет.</p>'}</section></div>
  <div>${c.message?`<section class="panel"><h2>Сообщение ГМа</h2><p>${esc(c.message)}</p></section>`:''}
  ${c.special?`<section class="panel special"><small>Закрытые сведения</small><h2>Особые формирования</h2><p>${esc(c.special)}</p></section>`:''}

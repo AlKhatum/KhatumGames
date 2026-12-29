@@ -34,3 +34,54 @@
 @media(max-width:1130px){.turn-stats a{padding:11px 13px}.issue-grid{grid-template-columns:minmax(0,1fr)}.issue-index{position:static;grid-row:1;columns:2;max-height:none}.issue-index a{break-inside:avoid}.post-card{gap:12px}.post-card h2{font-size:17px}}
 @media(max-width:700px){.turn-stats{grid-template-columns:1fr 1fr}.turn-stats a:first-child{grid-column:span 2}.turn-stats a{border-bottom:1px solid #26485c}.post-card,.digest{grid-template-columns:1fr;gap:14px}.post-card img{max-height:215px}.issue-index{columns:1}.issue-index a{padding:4px 10px}.issue p,.issue li,.turn-post p,.turn-post .answer p{font-size:16px;line-height:1.65}.issue [id],.turn-post{scroll-margin-top:75px}.turn-post .answer{padding:13px}.issue .chron-cite{font-size:20px}.turn-ranking th,.turn-ranking td{padding:9px}.turn-ranking td:nth-child(2){white-space:normal;min-width:160px}}
 
+
+/* Navigation between turns, followed by the regional index and the original tables. */
+.archive-turns{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 18px;padding:0;overflow:visible}
+.archive-turns a{padding:10px 15px;display:inline-flex;align-items:center;gap:12px;border:1px solid #264457;background:#0b1928;color:#bccee0;font-size:14px;border-radius:4px}
+.archive-turns b{font-variant-numeric:tabular-nums;color:#77cad6;font-weight:600}
+.archive-turns a[aria-current],.archive-turns a:hover{background:#123044;border-color:#408191;color:#b1f7f8}
+.archive-menu a[aria-current]{background:#102b3c;color:#8ce5e7;padding-inline:8px}
+.wall-brief{display:block;background:linear-gradient(115deg,#113143,#0b1927)}
+.wall-brief strong{display:block;font-size:18px;line-height:1.35;color:#e3f5ff;margin-top:8px}
+.wall-brief:hover strong{color:#7fe0e5}
+.panel.digest+.panel.digest{margin-top:18px}
+.post-card:not(:has(>img)),.digest:not(:has(>a)){grid-template-columns:1fr}
+.turn-figure figcaption small{margin-left:12px;white-space:nowrap}
+.issue-index{scrollbar-color:#385867 transparent;scrollbar-width:thin}
+.issue-index details{break-inside:avoid}
+.issue-index details summary{cursor:pointer;line-height:1.42;font-size:15px;color:#cce2f2}
+.issue-index details[open] summary{color:#72e0e5;margin-bottom:8px}
+.issue-index a.minor{padding-left:24px;font-size:13px;color:#87a9bd}
+.issue-index a[aria-current],.issue-index details a:hover{color:#c3fdff;background:#133244;border-color:#6edfe2}
+.issue .chron-cite{font-size:clamp(23px,2.4vw,32px);border-top:1px solid #397381;padding-top:24px;color:#e6f4fd}
+.issue .chron-cite+h2.chron-h2{border:0;margin-top:1em;padding-top:0}
+.issue h2.chron-h2,.issue .chron-h3,.issue .chron-cite{overflow-wrap:anywhere;letter-spacing:.01em}
+.chron-table{max-width:100%;overflow-x:auto;border:1px solid #29465b;border-radius:7px;margin:18px 0 32px;scrollbar-color:#43647b #102336}
+.chron-table table{border-collapse:collapse;white-space:normal;width:100%;text-align:left;color:#caddf0;font-size:15px;line-height:1.48;font-variant-numeric:tabular-nums}
+.chron-table th,.chron-table td{white-space:normal;text-align:left;vertical-align:top;padding:12px 14px;min-width:110px;border:0;border-bottom:1px solid #223c50}
+.chron-table tr:last-child>*{border-bottom:0}
+.chron-table thead th{background:#153348;color:#9be9ef;font-size:14px;font-weight:600;vertical-align:bottom}
+.chron-table tbody th{color:#e1edf9;font-size:inherit;font-weight:500;min-width:130px}
+.chron-table tbody tr:nth-child(even){background:#112132}
+.chron-table tbody tr:hover{background:#152c3e}
+.chron-table tbody td:not(:has(+td)){min-width:130px}
+.chron-table tr:has(>:nth-child(4))>:not(:first-child){text-align:right}
+.issue-jump{display:none}
+@media(max-width:1130px){
+ .issue-index{columns:auto;display:block}
+ .issue-grid{gap:12px}
+ .issue-grid .issue-jump{display:block;position:sticky;z-index:3;top:0;grid-row:2;background:#0c1c2bef;backdrop-filter:blur(8px);padding:10px 18px;border:1px solid #224255;text-align:right;font-size:14px}
+ .issue [id]{scroll-margin-top:60px}
+}
+@media(max-width:700px){
+ .archive-turns{gap:6px;margin-bottom:12px}
+ .archive-turns a{padding:8px 10px;gap:8px;font-size:13px}
+ .chron-table table,.chron-table thead th{font-size:13px}
+ .chron-table th,.chron-table td{padding:9px 10px;min-width:84px;overflow-wrap:anywhere}
+ .chron-table tbody th,.chron-table tbody td:not(:has(+td)){min-width:104px}
+ .issue.panel{padding:18px}
+ .issue .chron-cite{font-size:21px;padding-top:18px}
+ .issue-index details summary{font-size:14px}
+ .issue .turn-figure{margin:18px -8px 24px}
+}
+

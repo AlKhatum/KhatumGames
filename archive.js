@@ -1,45 +1,98 @@
 import {artwork} from './public/media.js'
-import {esc} from './shared.js'
+import {esc,quarterNames} from './shared.js'
 const rich=x=>x.runs?.length?x.runs.map(([s,b,i])=>{
  const text=i?'<em>'+esc(s)+'</em>':esc(s)
  return b?'<strong>'+text+'</strong>':text
 }).join(''):esc(x.text)
-const textOf=b=>b.kind==='ul'?b.lines.map(x=>x.text).join('\n'):b.text
+
+export function turnKey(label){
+ const year=String(label||'').split(' ').at(-1)
+ const q=quarterNames.findIndex(name=>name+' '+year===label)
+ return q>=0&&/^\d{4}$/.test(year)?year+'-q'+(q+1):''
+}
+export const turnWall=label=>'#wall'+(turnKey(label)?'/'+turnKey(label):'')
+export const byTurn=(a,b)=>turnKey(b.period).localeCompare(turnKey(a.period))||b.time-a.time
+export const fromSummary=p=>p.reportOnly||p.verdict?.reportOnly
+export const vkLink=(url,title)=>url?`<a class="source-vk" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`:''
+const textOf=b=>b.kind==='ul'?b.lines.map(x=>x.text).join('\n'):b.kind==='table'?b.rows.map(row=>row.join(' | ')).join('\n'):b.text
 export const articleText=blocks=>blocks.filter(b=>b.kind!=='figure').map(textOf).join('\n\n')
 export function revision(blocks,text){
+ text=text.replace(/\r\n?/g,'\n').trim()
  if(text===articleText(blocks).trim())return blocks
- const parts=text.split(/\n\n/),lines=blocks.filter(b=>b.kind!=='figure')
- if(parts.length!==lines.length)return null
+ const parts=text.split(/\n\n/),count=blocks.filter(b=>b.kind!=='figure').length
+ if(parts.length!==count)return null
+ const updated=[]
  let i=0
- return blocks.map(b=>{
-  if(b.kind==='figure')return b
+ for(const b of blocks){
+  if(b.kind==='figure'){updated.push(b);continue}
   const p=parts[i++]
-  if(p===textOf(b))return b
-  return b.kind==='ul'?{kind:b.kind,lines:p.split('\n').map(text=>({text}))}:{kind:b.kind,text:p}
- })
+  if(p===textOf(b)){updated.push(b);continue}
+  if(!p.trim())return null
+  if(b.kind==='table'){
+   const rows=p.split('\n').map(line=>line.split('|').map(v=>v.trim()))
+   if(rows.length!==b.rows.length||rows.some((row,j)=>row.length!==b.rows[j].length))return null
+   updated.push({kind:b.kind,rows})
+  }else if(b.kind==='ul'){
+   updated.push({kind:b.kind,lines:p.split('\n').map((text,j)=>b.lines[j]?.text===text?b.lines[j]:{text})})
+  }else updated.push({kind:b.kind,text:p})
+ }
+ return updated
 }
-export const vkLink=(url,title)=>`<a class="source-vk" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`
+function reportTable(b,i,section){
+ const [head,...rows]=b.rows
+ return `<div id="part-${i}" class="chron-table" role="region" aria-label="${esc(section)}" tabindex="0"><table>
+  <thead><tr>${head.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
+  <tbody>${rows.map(([first,...rest])=>`<tr><th scope="row">${esc(first)}</th>${rest.map(t=>`<td>${esc(t)}</td>`).join('')}</tr>`).join('')}</tbody>
+ </table></div>`
+}
 export function story(x,wiki=false){
  let ix=0,section=x.title
+ const total=x.blocks.filter(b=>b.kind==='figure').length
  return x.blocks.map((b,i)=>{
   if(b.kind==='figure'){
    const src=artwork(b.image)
    const description=b.caption||section
    ix++
-   return `<figure class="turn-figure"><a href="${src}" target="_blank" rel="noopener" title="Открыть в полном размере"><img src="${src}" width="${Number(b.width)}" height="${Number(b.height)}" alt="${esc(description)}" loading="${ix===1?'eager':'lazy'}" decoding="async"></a><figcaption>${b.caption?esc(b.caption):''}<small>${String(ix).padStart(2,'0')} / 24　↗</small></figcaption></figure>`
+   return `<figure id="part-${i}" class="turn-figure"><a href="${src}" target="_blank" rel="noopener" title="Открыть в полном размере"><img src="${src}" width="${Number(b.width)}" height="${Number(b.height)}" alt="${esc(description)}" loading="${ix===1?'eager':'lazy'}" decoding="async"></a><figcaption>${b.caption?esc(b.caption):''}<small>${String(ix).padStart(2,'0')} / ${total}　↗</small></figcaption></figure>`
   }
-  if(b.kind==='ul')return '<ul>'+b.lines.map(t=>'<li>'+rich(t)+'</li>').join('')+'</ul>'
+  if(b.kind==='table')return reportTable(b,i,section)
+  if(b.kind==='ul')return `<ul id="part-${i}">`+b.lines.map(t=>'<li>'+rich(t)+'</li>').join('')+'</ul>'
   if(['cite','h2','h3'].includes(b.kind))section=b.text
   const tag=({cite:'h3',h2:'h2',h3:'h3',blockquote:'blockquote'})[b.kind]||'p'
-  return `<${tag} id="part-${i}" class="chron-${b.kind}">${rich(b)}</${tag}>`
+  return `<${tag} id="part-${i}" class="chron-${b.kind}">${rich(b)}${b.text?.startsWith('Аудиовложение в оригинале ВК')?'　'+vkLink(x.source,'Источник'):''}</${tag}>`
  }).join('')
 }
-export function archiveView(x,gm,selected){
+function indexOfIssue(x,route,selected){
+ const grouped=x.blocks.filter(b=>b.kind==='h2').length>16&&x.blocks.some(b=>b.kind==='cite')
+ const chapters=[],tables=[]
+ let group,subject=x.title
+ x.blocks.forEach((b,i)=>{
+  if(b.kind==='table')tables.push({i,title:subject})
+  if(['h2','h3','cite'].includes(b.kind))subject=b.text
+  if(b.kind==='h2'&&/^Часть\s/i.test(b.text)){
+   group=null
+   chapters.push({i,title:b.text,major:true})
+  }else if(grouped&&b.kind==='cite'){
+   group={i,title:b.text,items:[]}
+   chapters.push(group)
+  }else if(b.kind==='h2'||group&&b.kind==='h3'){
+   ;(group?.items||chapters).push({i,title:b.text,sub:b.kind==='h3'})
+  }
+ })
+ const item=({i,title,major,sub})=>`<a class="${major?'major':sub?'minor':''}" href="${route}/${i}" ${+selected===i?'aria-current="location"':''}>${esc(title)}</a>`
+ const fold=(title,items)=>`<details ${items.some(t=>t.i===+selected)?'open':''}><summary>${esc(title)}</summary>${items.map(item).join('')}</details>`
+ return `<aside id="part-index" class="panel issue-index"><small class="kicker">Содержание</small>
+ ${chapters.map(c=>c.items?.length?fold(c.title,[{i:c.i,title:'Начало раздела'},...c.items]):item(c)).join('')}
+ ${tables.length?fold('Таблицы · '+tables.length,tables):''}
+ <small>Иллюстрации · ${x.blocks.filter(b=>b.kind==='figure').length}<br>Нажмите на фото для увеличения</small></aside>`
+}
+export function archiveView(x,gm,selected,sub){
  const route='#news/'+x.id
- const chapters=x.blocks.map((b,i)=>({i,b})).filter(({b})=>b.kind==='h2')
  const edit=gm?`<a href="#gm/${x.kind}/${x.id}">Редактировать</a>`:''
- const credit=`<small class="kicker">${esc(x.period)}　/　${esc(x.author)}</small>`
- if(!selected)return `<article class="panel digest"><a href="${route}"><img src="${artwork(x.image)}" alt=""></a><div>${credit}<h2><a href="${route}">${esc(x.title)}</a></h2><p>${esc(x.lead)}</p><div class="buttons"><a class="primary" href="${route}">Читать сводку →</a>${edit}</div></div></article>`
- return `<div class="issue-grid"><article class="panel issue"><header>${credit}<h2>${esc(x.title)}</h2><div class="issue-links">${vkLink(x.source,'Статья ВК')}${vkLink(x.wall,'Запись №142')}${edit}</div></header>${story(x)}<footer><a href="${route}">К началу ↑</a><a href="#wall">Игровые посты →</a></footer></article><aside class="panel issue-index"><small class="kicker">Содержание</small>${chapters.map(({b,i})=>`<a class="${b.text.startsWith('Часть')?'major':''}" href="${route}/${i}">${esc(b.text)}</a>`).join('')}<small>24 иллюстрации · нажмите для увеличения</small></aside></div>`
+ const credit=`<small class="kicker">${esc(x.period)}　/　${esc(x.author||'ГМ')}</small>`
+ const wallLabel=x.wall?.match(/_(\d+)/)?.[1]
+ const cover=x.image||x.blocks.find(b=>b.kind==='figure')?.image
+ if(!selected)return `<article class="panel digest">${cover?`<a href="${route}"><img src="${artwork(cover)}" alt=""></a>`:''}<div>${credit}<h2><a href="${route}">${esc(x.title)}</a></h2><p>${esc(x.lead)}</p><div class="buttons"><a class="primary" href="${route}">Читать сводку →</a>${edit}</div></div></article>`
+ return `<div class="issue-grid"><article class="panel issue"><header>${credit}<h2>${esc(x.title)}</h2><div class="issue-links"><a href="${turnWall(x.period)}">Посты за квартал</a>${vkLink(x.source,'Статья ВК')}${vkLink(x.wall,wallLabel?'Запись №'+wallLabel:'Запись ВК')}${edit}</div></header>${story(x)}<footer><a href="${route}">К началу ↑</a><a href="${turnWall(x.period)}">Игровые посты →</a></footer></article>${indexOfIssue(x,route,sub)}<a class="issue-jump" href="${route}/index">Содержание ↑</a></div>`
 }
 

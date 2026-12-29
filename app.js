@@ -1,5 +1,5 @@
 import {forcesScreen} from './forces-ui.js'
-import {catalogue,dossier,bindDossier,previewEdit} from './dossier.js'
+import {catalogue,dossier,bindDossier,previewEdit,showCardFiles} from './dossier.js'
 import {publisher,bindPublishing} from './publisher.js'
 import {api,connectNavigation} from './navigation.js'
 import {makeWall} from './wall.js'
@@ -177,7 +177,8 @@ function render(keep=false){
  if(section==='card'&&state.role==='player'&&id)history.replaceState(null,'','#card')
  if(!['home','card','forces','wall','gm','news','hotspots','states','economy'].includes(section))section='home'
  el('rail').innerHTML=sidebar(state,people,section)
- root.innerHTML=section==='forces'?'<div class="forces"><h1>Вооружённые силы</h1><p>Загружаем состав…</p></div>':section==='home'?home(state,people,directory):section==='states'?catalogue(directory,state.role==='gm',id):section==='card'?dossier(state,directory,id):section==='economy'?calculator():section==='news'?news(state,id):section==='hotspots'?spots(state):section==='gm'?admin(state,id,sub,people):wall.render(section,id)
+ root.innerHTML=section==='forces'?'<div class="forces"><h1>Вооружённые силы</h1><p>Загружаем состав…</p></div>':section==='home'?home(state,people,directory):section==='states'?catalogue(directory,state.role==='gm',id):section==='card'?dossier(state,directory,id):section==='economy'?calculator():section==='news'?news(state,id,sub):section==='hotspots'?spots(state):section==='gm'?admin(state,id,sub,people):wall.render(section,id,sub)
+ if(section==='card')showCardFiles(root,api)
  if(section==='forces')forcesScreen({host:root.firstElementChild,state,api,notify,refresh,id,section:sub,directory})
  previewEdit(state)
  recalc()
@@ -185,7 +186,6 @@ function render(keep=false){
  document.title=section==='home'?'Beyond Earth · Мир 2200':(root.querySelector('h1')?.textContent||'Стена')+' · Beyond Earth'
  if(!keep){
   scrollTo(0,0)
-  if(section==='wall'&&id)el('post-'+id)?.scrollIntoView()
   if(section==='news'&&sub)el('part-'+sub)?.scrollIntoView()
  }
 }

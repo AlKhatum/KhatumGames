@@ -88,3 +88,17 @@
 @media(max-width:840px){.summary-grid,.corporate .firm{grid-template-columns:1fr}.corporate .firm{gap:4px}.corporate .firm small{text-align:left}.corporate summary span{margin-left:0}}
 
 .storage-line{color:#bbcedf;margin:0 0 16px;padding:8px 0;overflow-wrap:anywhere}
+
+.private-papers{border:1px solid #926c3f;background:linear-gradient(110deg,#192636,#101c2c);margin:18px 0;overflow-wrap:anywhere;min-width:0}
+.private-papers summary{font-weight:600;cursor:pointer;padding:7px 0;color:#ffe1af;font-size:17px}
+.private-papers summary small{color:#c3d6e2;font-weight:400;font-size:13px;margin:0 12px}
+.private-file{padding:12px 0;border-top:1px solid #33495f;margin-top:12px}
+.private-file summary{font-size:16px;color:#8ce5e7}
+.private-file summary small{margin-left:3px;color:#f4c888;letter-spacing:.04em}
+.private-file p,.private-file h4{max-width:84ch;line-height:1.75;white-space:pre-line;font-size:16px}
+.private-file h4{font-size:19px;color:#95e3ec;margin:24px 0 8px}
+.private-file .scroll{max-width:100%;margin:16px 0}
+.private-file table{min-width:320px;width:100%;font-variant-numeric:tabular-nums}
+.private-file th,.private-file td{text-align:left;padding:10px 12px;vertical-align:top;white-space:normal}
+@media(max-width:700px){.private-papers summary small{display:block;margin-left:0}.private-file p{font-size:15px}}
+@media print{.private-papers{display:none!important}}

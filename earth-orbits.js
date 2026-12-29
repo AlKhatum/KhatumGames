@@ -1,0 +1,70 @@
+// The satellite controls and selection are exclusive to the Earth globe.
+export function earthOrbits(){
+ const map=window.KGMap,tools=map.battlefield,model=window.KGSats,sat=map.sat
+ const el=id=>document.getElementById(id)
+ const frame=el('mapFrame'),view=el('viewport'),panel=el('satPanel'),head=panel.querySelector('.sat-head'),list=el('satList')
+ const enabled=document.createElement('input')
+ enabled.type='checkbox';enabled.checked=true;enabled.title='Показывать спутники';enabled.setAttribute('aria-label',enabled.title)
+ const caption=head.querySelector('span')
+ head.prepend(enabled)
+ const filters=document.createElement('div')
+ filters.className='orbit-filters'
+ filters.innerHTML='<select aria-label="Владелец спутников"></select><select aria-label="Тип спутника"></select><small></small>'
+ list.before(filters)
+ const [owner,type]=filters.querySelectorAll('select')
+ const status=filters.querySelector('small')
+ const option=(select,title,id)=>select.add(new Option(title,id))
+ const which=it=>(!owner.value||(it.raw.owner||'-')===owner.value)&&(!type.value||it.raw.type===type.value)
+ sat.scope=it=>enabled.checked&&which(it)
+ const toggle=el('satToggle')
+ let initialized=false
+ function dropdowns(){
+  option(owner,'Все владельцы','')
+  const byCountry=new Map(),types=new Map()
+  for(const it of sat.items){
+   const id=it.raw.owner||'-'
+   const v=byCountry.get(id)||{name:it.s.ownerName||'Международные',n:0}
+   v.n++;byCountry.set(id,v)
+   types.set(it.raw.type,it.s.typeName)
+  }
+  for(const [id,v] of [...byCountry].sort((a,b)=>a[1].name.localeCompare(b[1].name,'ru')))option(owner,v.name+' · '+v.n,id)
+  option(type,'Все типы','')
+  for(const [id,title] of types)option(type,title,id)
+ }
+ function update(){
+  const picked=sat.items.filter(which)
+  const ids=new Set(picked.map(it=>it.s.id))
+  for(const row of list.children)row.hidden=!ids.has(row.dataset.id)
+  for(const it of sat.items)if(!sat.scope(it))it.screen=null
+  caption.textContent='Спутники · '+ids.size
+  status.textContent=ids.size?'На шаре видны аппараты с ближней стороны и над горизонтом.':'По этому фильтру аппаратов нет.'
+  if(!ids.has(sat.sel))tools.selectSat(picked[0]?.s.id||null,false)
+  tools.globeDirty()
+ }
+ function compact(){
+  const short=panel.classList.contains('collapsed')
+  toggle.textContent=short?'＋':'−'
+  toggle.setAttribute('aria-expanded',String(!short))
+  toggle.title=short?'Развернуть список спутников':'Свернуть список спутников'
+  toggle.setAttribute('aria-label',toggle.title)
+  if(!short&&frame.clientWidth<760&&!el('battlePanel').hidden&&!view.classList.contains('drawing-front'))el('battleToggle').click()
+ }
+ head.addEventListener('click',e=>{if(e.target!==enabled&&e.target!==toggle)toggle.click()})
+ toggle.addEventListener('click',compact)
+ for(const select of [owner,type])select.onchange=()=>{
+  enabled.checked=true
+  update()
+  const first=sat.items.find(it=>which(it)&&it.on&&!it.dead)
+  if(first)tools.selectSat(first.s.id,true)
+  list.scrollTop=0
+ }
+ enabled.onchange=()=>{if(!enabled.checked){sat.follow=false;el('satFollow').checked=false}update()}
+ function layout(){
+  if(!tools.globeMode)return
+  if(!initialized){dropdowns();initialized=true}
+  for(const it of sat.items)it.pos=model.at(it.raw,sat.time)
+  compact();update()
+ }
+ window.addEventListener('earth-view',layout)
+ map.ready().then(layout)
+}

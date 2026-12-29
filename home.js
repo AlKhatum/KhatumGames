@@ -1,6 +1,6 @@
 import {artwork} from './public/media.js'
-import {archiveView} from './archive.js'
-import {levels,phases,period,esc} from './shared.js'
+import {archiveView,turnWall,turnKey,byTurn,fromSummary} from './archive.js'
+import {levels,phases,period,esc,stages,tensionMeter,stageLabel} from './shared.js'
 const map='/KhatumGames/atlas.html#map/earth/flat',lore='/KhatumGames/atlas.html#wiki/lore',rules='/KhatumGames/atlas.html#wiki/mech/intro'
 const svg=k=>`<svg class="ico-svg" aria-hidden="true"><use href="#i-${k}"/></svg>`
 const date=t=>new Date(t).toLocaleDateString('ru-RU',{day:'numeric',month:'long'})
@@ -41,21 +41,36 @@ const teaser=(x,i)=>`<a class="teaser" href="${x.href||'#news/'+x.id}">
  <img src="${art(x,i)}" alt=""><div><small>${x.href?'Из лора мира':nameOf(x)+' · '+esc(x.period)}</small><h3>${esc(x.title)}</h3></div></a>`
 const stories=[{title:'Мир после Великого Потопа',href:lore+'/chronology'},{title:'Опорные города Евразии',href:lore+'/states/sov'}]
 function condition(state,people){
- const w=state.world
+ const w=state.world,posts=state.posts.filter(x=>x.period===period(w))
  return `<section class="panel conditions">${badge('map','Состояние мира')}
  <div class="world-counts">
  <a href="#states"><span>${svg('states')}Игроки</span><strong>${people.length}</strong></a>
  <a href="#hotspots"><span>${svg('regions')}Горячие точки</span><strong>${w.spots.length}</strong></a>
- <a href="#wall"><span>${svg('article')}Посты · ${period(w).split(' ')[0]} кв.</span><strong>${state.posts.filter(x=>x.period===period(w)).length}</strong></a>
+ <a href="${posts.length?turnWall(period(w)):'#wall'}"><span>${svg('article')}Посты · ${period(w).split(' ')[0]} кв.</span><strong>${posts.length}</strong></a>
  </div>
- <div class="level split"><span>Напряжённость</span><b data-level="${w.tension}">${levels[w.tension]}</b></div>
- <div class="gauge">${[1,2,3,4,5].map(i=>`<i class="${w.tension>=i?'lit':''}"></i>`).join('')}</div>
+ ${tensionMeter(w.tension)}
  ${w.spots.length?`<a class="spot-link" href="#hotspots">${w.spots.slice(0,2).map(x=>`<span><b>${esc(x.name)}</b>${x.note?' · '+esc(x.note):''}</span>`).join('')}${w.spots.length>2?'<small>Ещё '+(w.spots.length-2)+' →</small>':''}</a>`:'<p class="muted quiet">ГМ пока не отметил горячих точек.</p>'}
  </section>`
 }
+const plural=new Intl.PluralRules('ru')
+const noun=(n,one,few,many)=>({one,few,many})[plural.select(n)]||many
+function stats(summary,posts,directory){
+ if(!summary)return ''
+ const played=posts.filter(p=>p.period===summary.period)
+ const replies=posts.filter(p=>(p.outcomePeriod||p.period)===summary.period).reduce((n,p)=>n+(p.references?.length||(!fromSummary(p)&&p.verdict?1:0)),0)
+ const [year,q]=turnKey(summary.period).split('-q')
+ const months=['Январь — март','Апрель — июнь','Июль — сентябрь','Октябрь — декабрь'][q-1]
+ const wall=turnWall(summary.period)
+ return `<nav class="turn-stats" aria-label="Итоги · ${esc(summary.period)}">
+ <a href="#news/${summary.id}"><small>Итоги ${esc(summary.period.split(' ')[0])} квартала</small><b>${months?months+' '+year:esc(summary.period)}　↗</b></a>
+ <a href="${wall}"><b>${played.length}</b> ${noun(played.length,'публикация','публикации','публикаций')}</a>
+ <a href="${wall}"><b>${replies}</b> ${noun(replies,'ответ','ответа','ответов')} ГМа</a>
+ <a href="#states/rating"><b>${directory.filter(x=>!x.archived).length}</b> в рейтинге</a>
+ <a href="#states/archive"><b>${directory.filter(x=>x.archived).length}</b> в архиве</a></nav>`
+}
 export function home(state,people,directory=[]){
- const played=state.posts.filter(p=>p.origin==='vk-q1')
- const w=state.world,events=state.events.filter(x=>x.kind==='event'||x.blocks),brief=state.events.find(x=>x.kind==='summary')
+ const w=state.world,events=[...state.events].sort(byTurn),brief=events.find(x=>x.kind==='summary')
+ const posts=[...state.posts].sort(byTurn)
  return `<div class="front">
  <section class="mast"><div class="mast-main">
  <div class="eyebrow"><i></i>${period(w)} <span>/</span> ${phases[w.phase]} ${w.deadline?'<time id="clock"></time>':''}</div>
@@ -63,7 +78,7 @@ export function home(state,people,directory=[]){
  <p>Военно-политическая ролевая игра<br>о мире после Великого Потопа</p>
  <div class="mast-links"><a class="primary" href="#wall">${svg('article')}К игровым постам</a><a class="primary" href="${map}">${svg('map')}Открыть карту</a></div>
  </div>${welcome(state,people)}</section>
- ${played.length?`<nav class="turn-stats" aria-label="Итоги первого квартала"><a href="#news/2200-q1"><small>Итоги I квартала</small><b>Январь — март 2200　↗</b></a><a href="#wall"><b>${played.length}</b> публикаций</a><a href="#wall"><b>${played.reduce((n,p)=>n+(p.references?.length||0),0)}</b> ответов ГМа</a><a href="#states/rating"><b>${directory.filter(x=>!x.archived).length}</b> в рейтинге</a><a href="#states/archive"><b>${directory.filter(x=>x.archived).length}</b> в архиве</a></nav>`:''}
+ ${stats(brief,posts,directory)}
  <div class="dashboard">
  <section class="panel highlights">${badge('events','Главное сейчас','<a href="#news">Все события →</a>')}
  <div class="teasers">${[...events,...stories].slice(0,2).map(teaser).join('')}</div></section>
@@ -72,21 +87,26 @@ export function home(state,people,directory=[]){
  ${brief?`<h3>${esc(brief.title)}</h3><p class="clip">${esc(brief.lead||brief.text)}</p><a href="#news/${brief.id}">Читать сводку →</a>`:
  `<h3>${phases[w.phase]} · ${period(w)}</h3><p>Сводка ГМа за текущий ход ещё не опубликована. Сначала игроки описывают решения государств на стене ВК, затем ГМ выносит вердикты и подводит итоги квартала.</p><a href="/KhatumGames/atlas.html#wiki/mech/quarter/turn">Как проходит ход →</a>`}</section>
  <section class="panel last-posts">${badge('article','Игровые посты','<a href="#wall">Ко всем →</a>')}
- ${state.posts.length?state.posts.slice(0,3).map(p=>{const c=people.find(x=>x.id===p.country);return `<a class="post-link" href="#wall/${p.id}"><img class="flag" src="${c.flag}" alt=""><div><small>${esc(c.name)}</small><strong>${esc(p.title)}</strong></div></a>`}).join(''):
+ ${posts.length?posts.slice(0,3).map(p=>{const c=people.find(x=>x.id===p.country);return `<a class="post-link" href="#wall/${p.id}"><img class="flag" src="${c.flag}" alt=""><div><small>${esc(c.name)}</small><strong>${esc(p.title)}</strong></div></a>`}).join(''):
  `<p>Пока нет постов. Первый опубликованный ход появится здесь.</p><a href="#states">Государства игроков →</a>`}</section></div></div>`
 }
-export function news(state,id){
+export function news(state,id,sub){
  const gm=state.role==='gm'&&!state.readOnly,selected=state.events.find(x=>x.id===id)
- const entries=selected?[selected]:state.events
+ const entries=selected?[selected]:[...state.events].sort(byTurn)
  return `<div class="page-head"><small class="kicker">Хроника мира · ${esc(selected?.period||period(state.world))}</small><h1>${selected?nameOf(selected):'События и сводки'}</h1>
  <div class="buttons">${selected?'<a href="#news">← Все события</a>':''}${gm?'<a class="primary" href="#gm/event">Добавить событие</a><a href="#gm/summary">Написать сводку</a>':''}</div></div>
- ${entries.map(x=>x.blocks?archiveView(x,gm,!!selected):`<article class="panel news-item"><div class="split"><small>${nameOf(x)} · ${esc(x.period)} · ГМ · ${date(x.time)}</small>${gm?`<a href="#gm/${x.kind}/${x.id}">Редактировать</a>`:''}</div>
+ ${entries.map(x=>x.blocks?archiveView(x,gm,!!selected,sub):`<article class="panel news-item"><div class="split"><small>${nameOf(x)} · ${esc(x.period)} · ГМ · ${date(x.time)}</small>${gm?`<a href="#gm/${x.kind}/${x.id}">Редактировать</a>`:''}</div>
  <h2 class="post-title"><a href="#news/${x.id}">${esc(x.title)}</a></h2>${x.image?`<img alt="" src="${art(x,0)}">`:''}<p>${esc(x.text)}</p></article>`).join('')||'<section class="panel"><h2>Новости мира</h2><p>ГМ ещё не опубликовал события. До первого выпуска можно изучить историю мира.</p><a href="'+lore+'/chronology">Открыть хронологию →</a></section>'}`
 }
 export function spots(state){
- return `<div class="page-head"><small class="kicker">Состояние мира</small><h1>Горячие точки</h1></div><section class="panel">
- ${state.world.spots.map((x,i)=>`<h3>${esc(x.name)}</h3><p>${esc(x.note)}</p><a href="/KhatumGames/atlas.html?conflict=${i}#map/earth/flat">На карте →</a>`).join('')||'<p>На этот ход ГМ не отметил горячих точек.</p>'}
- <div class="buttons"><a class="primary" href="${map}">Открыть карту</a>${state.role==='gm'&&!state.readOnly?'<a href="#gm/world">Редактировать</a>':''}</div></section>`
+ const w=state.world
+ return `<div class="page-head"><small class="kicker">Состояние мира · ${period(w)}</small><h1>Горячие точки</h1></div>
+ <section class="panel conflict-list">
+ <div class="conflict-heading">${tensionMeter(w.tension)}
+ <div class="buttons"><a class="primary" href="/KhatumGames/atlas.html?conflict=all#map/earth/flat">Все очаги на карте</a>${state.role==='gm'&&!state.readOnly?'<a href="#gm/world">Редактировать</a>':''}</div></div>
+ ${w.spots.map((x,i)=>`<article><span class="spot-order">${i+1}</span><div><div class="spot-title"><h3>${esc(x.name)}</h3>${stageLabel(x.stage)}</div><p>${esc(x.note)}</p>
+ <a href="/KhatumGames/atlas.html?conflict=${i}#map/earth/flat" aria-label="${esc(x.name)} на карте">На карте →</a></div></article>`).join('')||'<p>На этот ход ГМ не отметил горячих точек.</p>'}
+ </section>`
 }
 export function clock(w){
  const el=document.getElementById('clock')
@@ -96,7 +116,7 @@ export function clock(w){
  el.textContent=seconds?`Осталось ${Math.floor(seconds/86400)} д. ${left}`:'Срок этапа истёк'
 }
 export function spotRow(x={}){
- return `<div class="spot-row" data-previous="${esc(x.name||'')}"><label>Название<input class="place" required maxlength="100" value="${esc(x.name)}"></label><label>Что происходит<input class="situation" maxlength="240" value="${esc(x.note)}"></label><button type="button" class="erase" aria-label="Убрать точку">×</button></div>`
+ return `<div class="spot-row" data-previous="${esc(x.name||'')}"><label>Название<input class="place" required maxlength="100" value="${esc(x.name)}"></label><label>Стадия<select class="stage"><option value="">Не задана</option>${Object.entries(stages).map(([k,name])=>`<option value="${k}" ${k===x.stage?'selected':''}>${name}</option>`).join('')}</select></label><label>Что происходит<input class="situation" maxlength="240" value="${esc(x.note)}"></label><button type="button" class="erase" aria-label="Убрать точку">×</button></div>`
 }
 const options=(all,index)=>all.map((x,i)=>`<option value="${i}" ${i===index?'selected':''}>${x}</option>`).join('')
 export function mediaInfo(x){
@@ -119,7 +139,7 @@ export function admin(state,mode='event',id,people=[]){
  <label>Этап<select name="phase">${options(phases,w.phase)}</select></label>
  <label>Срок этапа по местному времени<input name="deadline" type="datetime-local" value="${deadline}"></label></div>
  <small>Без даты отсчёт скрыт. При открытии нового квартала сайт начислит 10 АВ с переносом до 3, зачислит налоги компаний и введёт одобренные постройки. Бюджет гражданских ПО на новый ход задаёт ГМ.</small>
- <label>Уровень напряжённости<select name="tension">${options(levels,w.tension)}</select></label>
+ <label>Уровень напряжённости<select name="tension">${options(levels.map((v,i)=>i?i+'/'+(levels.length-1)+' · '+v:v),w.tension)}</select></label>
  <h3>Горячие точки</h3><div id="spots">${w.spots.map(spotRow).join('')}</div><button type="button" id="addSpot">＋ Добавить точку</button>`:
  mode==='links'?`<h2>Ссылки и авторство</h2>
  <label>Беседа ВК<input name="chat" type="url" placeholder="https://vk.me/join/…" value="${esc(w.chat)}"></label>
@@ -129,8 +149,8 @@ export function admin(state,mode='event',id,people=[]){
  `<h2>${old?'Редактирование':summary?'Сводка событий':'Новость от лица мира'}</h2>
  <p>${summary?'Последняя сводка появится на главной странице. Предыдущие останутся в разделе событий.':'Новость появится в разделе «Главное сейчас» и в хронике событий.'}</p>
  <label>Заголовок<input name="title" maxlength="160" required value="${esc(old?.title)}"></label>
- ${old?.blocks?'<p>Иллюстрации привязаны к абзацам. Сохраните двойные переносы между ними при правке текста.</p>':''}
- <label>Текст<textarea name="text" rows="9" maxlength="60000" required>${esc(old?.text)}</textarea></label>
+ ${old?.blocks?'<p>Сохраните пустые строки между блоками, чтобы иллюстрации остались на месте. В таблицах разделяйте столбцы знаком «|» и сохраняйте число строк и столбцов.</p>':''}
+ <label>Текст<textarea name="text" rows="${old?.blocks?18:9}" maxlength="180000" required>${esc(old?.text)}</textarea></label>
  <label>Обложка · JPEG, PNG или WebP до 10 МБ<input type="file" name="image" accept="image/jpeg,image/png,image/webp"></label>
  ${old?.image?'<label><input type="checkbox" name="remove"> Убрать прежнюю обложку</label>':''}`}
  <div class="buttons"><button type="submit" class="primary">${['world','links'].includes(mode)||old?'Сохранить':summary?'Опубликовать сводку':'Опубликовать событие'}</button><a href="#home">Отмена</a></div>
@@ -160,7 +180,7 @@ export async function saveAdmin(form,state,api,sendImage){
  if(kind==='world'||kind==='links'){
   const values=kind==='links'?data:{year:+data.year,quarter:+data.quarter+1,phase:+data.phase,tension:+data.tension,
    deadline:data.deadline?new Date(data.deadline).toISOString():'',
-   spots:[...form.querySelectorAll('.spot-row')].map(r=>({previous:r.dataset.previous,name:r.querySelector('.place').value,note:r.querySelector('.situation').value}))}
+   spots:[...form.querySelectorAll('.spot-row')].map(r=>({previous:r.dataset.previous,name:r.querySelector('.place').value,stage:r.querySelector('.stage').value,note:r.querySelector('.situation').value}))}
   return api('/world',{...state.world,...values})
  }else{
   const image=data.image.size?await sendImage(data.image):data.remove?'':state.events.find(x=>x.id===id)?.image

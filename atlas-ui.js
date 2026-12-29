@@ -1,3 +1,4 @@
+import {earthOrbits} from './earth-orbits.js'
 import {conflictLayer} from './theatre-ui.js'
 import {publisher} from './publisher.js'
 import {sidebar} from './home.js'
@@ -33,6 +34,7 @@ el('galGrid').addEventListener('click',event=>{
 })
 const [state,people]=await Promise.all([api('/session'),fetch('/KhatumGames/countries.json').then(r=>r.json())])
 conflictLayer(state,api)
+earthOrbits()
 const closeMenu=connectNavigation({people,state,notify:msg=>window.KG.toast(msg)})
 const rail=el('rail')
 rail.innerHTML=sidebar(state,people,'')

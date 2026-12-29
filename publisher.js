@@ -34,7 +34,7 @@ function editPost(old,people,api){
  <div class="pub-blocks">${(old?.blocks||[{kind:'text'}]).map(block).join('')}</div>
  <div class="pub-actions"><button type="button" data-add-text>＋ Абзац</button><button type="button" data-add-image>＋ Изображение</button></div>
  ${input('Ссылка на публикацию в ВК','source',old?.source||'')}
- ${input('Вердикт ГМа из ВК','ruling',old?.verdict?.text||'',4)}
+ ${input(old?.reportOnly||old?.verdict?.reportOnly?'Итоги по сводке':'Вердикт ГМа из ВК','ruling',old?.verdict?.text||'',4)}
  <small>Публикация пополнит открытый архив. Показатели страны меняются отдельно в карточке.</small>`,async(data,d)=>{
   const blocks=[]
   for(const node of d.querySelectorAll('.pub-block')){
