@@ -19,6 +19,9 @@ export function earthOrbits(){
  const toggle=el('satToggle')
  let initialized=false
  function dropdowns(){
+  const selectedOwner=owner.value,selectedType=type.value
+  owner.replaceChildren()
+  type.replaceChildren()
   option(owner,'Все владельцы','')
   const byCountry=new Map(),types=new Map()
   for(const it of sat.items){
@@ -30,6 +33,8 @@ export function earthOrbits(){
   for(const [id,v] of [...byCountry].sort((a,b)=>a[1].name.localeCompare(b[1].name,'ru')))option(owner,v.name+' · '+v.n,id)
   option(type,'Все типы','')
   for(const [id,title] of types)option(type,title,id)
+  if(byCountry.has(selectedOwner))owner.value=selectedOwner
+  if(types.has(selectedType))type.value=selectedType
  }
  function update(){
   const picked=sat.items.filter(which)
@@ -81,9 +86,11 @@ export function earthOrbits(){
  function layout(){
   if(!tools.globeMode)return
   for(const it of sat.items)it.pos=model.at(it.raw,sat.time)
-  if(!initialized&&sat.items.length){dropdowns();initialized=true;openFromCard()}
+  dropdowns()
+  if(!initialized&&sat.items.length){initialized=true;openFromCard()}
   compact();update()
  }
  window.addEventListener('earth-view',layout)
+ window.addEventListener('atlas-orbits',layout)
  map.ready().then(layout)
 }

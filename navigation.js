@@ -119,7 +119,8 @@ export function connectNavigation({people,state,notify}){
    try{sessionStorage.setItem(slot,JSON.stringify({id,key:[...key],expires:Date.now()+lifetime}))}catch{throw Error('Разрешите хранение данных вкладки, чтобы открыть карточку.')}
    key.fill(0)
    const hash=gm?'#card/8':'#card'
-   if(location.pathname.endsWith('atlas.html'))location.replace('./'+hash)
+   if(gm&&location.hash.startsWith('#map'))location.reload()
+   else if(location.pathname.endsWith('atlas.html'))location.replace('./'+hash)
    else {history.replaceState(null,'',hash);location.reload()}
   }catch(err){
    if(ticket===attempt){message.textContent=err.message;btn.disabled=false;input.focus()}

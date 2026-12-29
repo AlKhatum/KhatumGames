@@ -1,9 +1,9 @@
 
-import {earthOrbits} from './earth-orbits.js?v=f925380c7d6a'
+import {earthOrbits} from './earth-orbits.js?v=666aed415f94'
 import {conflictLayer} from './theatre-ui.js?v=fcb3e7cbbafa'
-import {publisher} from './publisher.js?v=436bcfa3940c'
+import {publisher} from './publisher.js?v=61aac343048b'
 import {sidebar} from './home.js?v=9c22978daa21'
-import {api,connectNavigation} from './navigation.js?v=41d0a914a1c7'
+import {api,connectNavigation} from './navigation.js?v=7e1fb92f3a53'
 
 const el=id=>document.getElementById(id)
 const top=document.createElement('div')
@@ -42,15 +42,16 @@ rail.innerHTML=sidebar(state,people,'')
 // Expose the local editor beside the material the GM is looking at.
 const editable=state.role==='gm'&&!state.readOnly&&state.canPublish
 const remoteEditor=state.role==='gm'&&state.readOnly&&typeof state.editorLink==='function'
-if(editable||remoteEditor){
+if(state.role==='guest'){
+ el('gmLoginBtn').dataset.login='gm'
+ el('gmBar').classList.add('map-login')
+}
+if(remoteEditor){
  el('legend')?.querySelector('.legend-head')?.insertAdjacentHTML('afterend','<div id="atlasTools"></div>')
- el('mapFrame').insertAdjacentHTML('beforeend','<div id="paintDock"></div>')
 }
 let editorReady
 if(editable){
 
- el('atlasTools')?.insertAdjacentHTML('beforeend','<button type="button" class="atlas-edit" id="editMapObjects">✎ Редактировать карту</button><button type="button" class="atlas-edit" id="editPlaces">Города и надписи</button>')
- el('stateCardBody')?.insertAdjacentHTML('beforebegin','<button type="button" class="atlas-edit" id="editSelectedCountry">✎ Править страну</button>')
  top.insertAdjacentHTML('beforeend','<button type="button" class="atlas-edit" id="editWikiPage" aria-pressed="false">✎ Править страницу</button>')
 }
 publisher({state,api,notify:msg=>window.KG.toast(msg)})
@@ -59,10 +60,6 @@ function refresh(){
  const [tab,sub,part]=window.KG.route.parts
  if(tab==='map'&&remoteEditor&&el('atlasTools')){
   el('atlasTools').innerHTML=state.editorLink({hash:location.hash,edit:'map',label:'Редактировать карту ↗'})||''
-  const country=window.KG.route.parts[3]
-  const hash='#map/earth/flat'+(/^\d+$/.test(country)?'/'+country:'')
-  el('paintDock').innerHTML=state.editorLink({hash,edit:'paint',label:'Кисть и карандаш ↗'})
-  if(sub==='earth')el('atlasTools').insertAdjacentHTML('beforeend',state.editorLink({hash,edit:'objects',label:'Города и надписи ↗'}))
  }
  const key=tab==='wiki'?`#wiki/${sub}`:'#'+tab
  for(const a of document.querySelectorAll('#rail .rail-links a,.library-tabs a,.rule-tabs a')){

@@ -282,11 +282,9 @@
   let gm = false, dirty = false, terrDirty = false, provDirty = false, selProv = null, provReady = false;
   // The portal enables map edits independently of the legacy wiki/admin login.
   let painting = null;
-  const canPaint = () => gm || !!painting;
   const removable = ent => ent && (ent.col === "cities" || ent.col === "labels");
-  const movable = ent => removable(ent) || (ent?.col === "countries" && ent.part === "label");
+  const movable = ent => removable(ent) || ent?.col === "provinces" || (ent?.col === "countries" && ent.part === "label");
   const pointOnMap = (x, y) => [window.KGWrap.wrapX(Math.round(x * 10), W * 10) / 10, Math.max(0, Math.min(H - 0.1, Math.round(y * 10) / 10))];
-  const invalidText = text => /[<>"\x60\x00-\x09\x0b-\x1f]/.test(text);
   const provPaths = new Map(), provEls = {}, provLbl = {};
   function setProvPath(id, d) {
     id = String(id); provPaths.set(id, d || "");
@@ -361,7 +359,7 @@
     let g = els.cities[id];
     if (!c) { if (g) { g.remove(); delete els.cities[id]; } if (popCity === id) closeCityPop(); return; }
     if (!g) {
-      if (!c.capital && cityType(c).z > cityZ) return; // ярус скрыт на этом масштабе — создадим при приближении (showCityTier)
+      if (!painting && !c.capital && cityType(c).z > cityZ) return; // на малом масштабе оставляем новые города доступными ГМу
       g = svgEl("g", { "data-col": "cities", "data-id": id }, L.cities);
       const ci = svgEl("g", { class: "ci" }, g);
       svgEl("circle", { class: "c-ring", r: 0 }, ci);
@@ -372,6 +370,7 @@
     }
     const t = cityType(c), sz = t.size, ci = g.firstChild, [ring, icon, star] = ci.childNodes;
     g.setAttribute("class", "city t-" + t.id + (c.capital ? " cap" : "") + (sel && sel.col === "cities" && sel.id === id ? " is-sel" : ""));
+    if (painting && !painting.baseline.has("cities/" + id)) g.dataset.added = "";
     g.setAttribute("transform", `translate(${c.x} ${c.y})`);
     icon.setAttribute("href","#city-"+(c.capital?"capital":t.id)); icon.setAttribute("x", -sz / 2); icon.setAttribute("y", -sz / 2); icon.setAttribute("width", sz); icon.setAttribute("height", sz);
     ring.setAttribute("r", (sz / 2 + 1.1).toFixed(2)); ring.style.stroke = t.ring || "none";
@@ -397,11 +396,9 @@
       `<div class="cp-head"><span class="cp-ico t-${t.id}${c.capital ? " cap" : ""}"></span><div><div class="cp-name">${esc(window.KG.lines.oneLine(c.name))}</div>` +
       (c.capital ? `<div class="cp-cap">★ Столица${country ? " · " + esc(country) : ""}</div>` : "") + `</div></div>` +
       rows.join("") +
-      `<div class="cp-foot">` + (canPaint() && viewMode === "flat" ? `<button class="small-btn" id="cpEdit">Изменить</button>` : "") +
-      (painting && viewMode === "flat" ? `<button class="small-btn" id="cpDelete" title="Удалить город (Del)">Удалить</button>` : "") + `</div>`;
+      `<div class="cp-foot">` + (gm ? `<button class="small-btn" id="cpEdit">Изменить</button>` : "") + `</div>`;
     pop.querySelector(".cp-close").onclick = closeCityPop;
     const ed = $("cpEdit"); if (ed) ed.onclick = () => editCity(popCity);
-    const del = $("cpDelete"); if (del) del.onclick = () => deletePlace({ col: "cities", id: popCity });
     placeCityPop();
   }
   function placeCityPop() {
@@ -429,11 +426,10 @@
     popCity = null; popAt = null; pop.classList.add("hidden");
     if (sel && sel.col === "cities") select(null);
   }
-  async function editCity(id, position) {
-    if (!canPaint() || viewMode !== "flat") return;
-    const before = position ? {id, x: position[0], y: position[1], name: ""} : state.cities[id];
-    if (!before) return;
-    const v = await openForm(position ? "Новый город" : "Город · " + window.KG.lines.oneLine(before.name), [
+  async function editCity(id) {
+    if (!gm) return;
+    const before = state.cities[id]; if (!before) return;
+    const v = await openForm("Город: " + window.KG.lines.oneLine(before.name), [
       { key: "name", label: "Название", hint: "« ↵ » — перенос строки" },
       { key: "type", label: "Тип", type: "select", options: [["", "Авто — по населению"]].concat(CITY_TYPES.map(t => [t.id, t.name + " (" + t.range + ")"])) },
       { key: "pop", label: "Население, чел.", type: "number", min: 0, step: 1 },
@@ -441,14 +437,7 @@
       { key: "desc", label: "Краткое описание", type: "textarea" },
       { key: "wiki", label: "Статья Википедии", hint: "Название статьи, например: Москва" }
     ], { name: window.KG.lines.toInput(before.name), type: before.type || "", pop: before.pop || "", capital: before.capital ? "1" : "", desc: before.desc || "", wiki: before.wiki || "",
-      __opts: { validate: x => {
-        const name = window.KG.lines.fromInput(x.name);
-        if (!name || name.length > 240) return "Укажите название до 240 символов.";
-        if (x.wiki.length > 240 || x.desc.length > 2400) return "Сократите название статьи до 240 знаков и описание до 2400.";
-        if ([name, x.desc, x.wiki].some(invalidText)) return "Уберите угловые скобки и прямые или обратные кавычки. Можно использовать «ёлочки».";
-        if (x.pop !== "" && (!Number.isInteger(x.pop) || x.pop < 0 || x.pop > 1e11)) return "Укажите целое число жителей от 0 до 100 млрд.";
-        return "";
-      } } });
+      __opts: { validate: x => (!x.name ? "Укажите название" : x.pop !== "" && (+x.pop < 0 || !isFinite(+x.pop)) ? "Население — неотрицательное число" : "") } });
     if (!v) return;
     const a = clone(before);
     a.name = window.KG.lines.fromInput(v.name) || before.name;
@@ -458,9 +447,8 @@
     if (v.desc) a.desc = v.desc; else delete a.desc;
     if (v.wiki) a.wiki = v.wiki; else delete a.wiki;
     if (a.pop !== before.pop) delete a.popYear;
-    if (position || JSON.stringify(a) !== JSON.stringify(before)) commit("cities", id, position ? null : before, a);
-    if (position) { setTool("pan"); select({col:"cities", id}); }
-    if (painting) viewport.focus({preventScroll:true});
+    commit("cities", id, before, a);
+    toast("Город обновлён (опубликуйте, чтобы увидели все)");
   }
   // подписи типов городов в «Слоях»: значок, название, сколько таких, переключатель
   function cityKey() {
@@ -612,7 +600,7 @@
     const items = [{ kind: "entity", col: "alliances", id: nid, before: clone(before), after: rec }];
     const lc = rec.leader ? state.countries[rec.leader] : null;
     if (lc && lc.alliance !== nid) { const a = clone(lc); a.alliance = nid; items.push({ kind: "entity", col: "countries", id: lc.id, before: clone(lc), after: a }); }
-    pushUndo({ kind: "multi", items }); items.forEach(it => applyEntry(it, false));
+    items.forEach(it => applyEntry(it, false)); pushUndo({ kind: "multi", items });
     allyOpen = nid; buildAllyList();
     toast(before ? "Союз изменён" : "Союз создан");
   }
@@ -623,7 +611,7 @@
     if (!ok) return;
     const items = mem.map(c => { const x = clone(c); delete x.alliance; return { kind: "entity", col: "countries", id: c.id, before: clone(c), after: x }; });
     items.push({ kind: "entity", col: "alliances", id, before: clone(a), after: null });
-    pushUndo({ kind: "multi", items }); items.forEach(it => applyEntry(it, false));
+    items.forEach(it => applyEntry(it, false)); pushUndo({ kind: "multi", items });
     if (allyOpen === id) allyOpen = null;
     buildAllyList();
   }
@@ -654,7 +642,6 @@
     const cityVis = s < 0.3 ? "hidden" : "", z = String(s >= 3.2 ? 3 : s >= 1.9 ? 2 : s >= 1.1 ? 1 : 0);
     const cz = String(s >= 1.8 ? 3 : s >= 1.1 ? 2 : s >= 0.6 ? 1 : 0);
     const ck = s > 1.8 ? (Math.round(1.8 / s * 20) / 20).toFixed(2) : "1"; // значки не раздуваются при приближении
-    if (painting) frame.style.setProperty("--edit-city-scale", Math.max(1, 0.6 / s).toFixed(2));
     const lod = s < 0.5 ? "far" : "near"; // издалека границы провинций не читаются, а рисовать их дорого
     const pk = Math.min(1, 2.4 / s).toFixed(2); // названия провинций не раздуваются при приближении
     if (frame.dataset.lod !== lod) frame.dataset.lod = lod;
@@ -871,7 +858,7 @@
     if (!a) return "";
     const title = window.KGSite ? window.KGSite.names.state(a) : a.title;
     return `<div class="sc-lore-row"><a class="sc-lore" href="#wiki/lore/states/${esc(encodeURIComponent(a.id))}" title="Статья «${esc(title)}» в Вики">📖 Статья в лоре: ${esc(title)}</a>` +
-      (gm && window.KGSite ? `<button type="button" class="small-btn sc-lore-edit" title="Изменить название статьи и текст этой ссылки">✎</button>` : "") + `</div>`;
+      (gm && !painting && window.KGSite ? `<button type="button" class="small-btn sc-lore-edit" title="Изменить название статьи и текст этой ссылки">✎</button>` : "") + `</div>`;
   }
   $("stateCardBody").addEventListener("click", async e => {
     const btn = e.target.closest(".sc-lore-edit");
@@ -947,10 +934,10 @@
   const SB = { countries: ["Страна", "country", 3, 120], provinces: ["Провинция", "province", 1, 40], labels: ["Подпись", "custom", 3, 120] };
   let sizeTargets = [];
   const sbEnt = t => state && state[t.col] && state[t.col][t.id];
-  function setSizeTargets(list) { sizeTargets = (list || []).filter(t => t && sbEnt(t) && (!painting || t.col !== "provinces")); placeSizeBar(); }
+  function setSizeTargets(list) { sizeTargets = (list || []).filter(t => t && sbEnt(t)); placeSizeBar(); }
   function placeSizeBar() {
     const list = sizeTargets.filter(sbEnt);
-    if (!canPaint() || tool !== "pan" || viewMode === "globe" || !list.length) { sizeBar.classList.add("hidden"); return; }
+    if (!gm || tool !== "pan" || viewMode === "globe" || !list.length) { sizeBar.classList.add("hidden"); return; }
     const key = list.map(t => t.col + t.id + ":" + sbEnt(t).size).join("|");
     if (sizeBar.dataset.key !== key) {
       sizeBar.dataset.key = key;
@@ -971,7 +958,7 @@
   }
   afterView.push(placeSizeBar);
   function bumpSize(t, dir, exact) {
-    const e = sbEnt(t); if (!e || !canPaint() || (painting && t.col === "provinces")) return;
+    const e = sbEnt(t); if (!e || !gm) return;
     const [, , mn, mx] = SB[t.col];
     const v = exact != null ? exact : e.size * (dir > 0 ? 1.12 : 1 / 1.12);
     const size = Math.round(Math.min(mx, Math.max(mn, v)) * 10) / 10;
@@ -1085,9 +1072,10 @@
     if (val == null) delete state[col][id]; else state[col][id] = val;
     RENDER[col](id);
     if (sel && sel.col === col && sel.id === id) { if (val == null) select(null); else { select(sel); } }
-    if (col === "countries") { buildCountryList(); fillBrushSelect(); if (globe && viewMode === "globe") syncGlobe(false); }
+    if (col === "countries") { buildCountryList(); fillBrushSelect(); if (globe && viewMode === "globe") { syncGlobe(false); refreshSats(); } }
     if (col === "countries" || col === "alliances") { allyChanged(); if (col === "alliances" && globe && viewMode === "globe") syncGlobe(false); }
     if (col === "cities") { refreshCityKey(); if (globe && viewMode === "globe") syncGlobe(false); citiesChanged(); }
+    if ((col === "labels" || col === "provinces") && globe && viewMode === "globe") syncGlobe(false);
     if (col === "countries") citiesChanged(); // доля пустошей, валюта, язык
   }
   // ---------- население стран — из городов ----------
@@ -1114,8 +1102,8 @@
       items.push({ kind: "entity", col: "cities", id, before: clone(ct), after });
     }
     if (!items.length) return 0;
-    pushUndo({ kind: "multi", items });
     for (const it of items) setEntity("cities", it.id, clone(it.after));
+    pushUndo({ kind: "multi", items });
     return items.length;
   }
   function commit(col, id, before, after) {
@@ -1145,12 +1133,16 @@
     const mark = e => { if (e.kind === "paint") { if (e.stroke.wide) provDirty = true; else terrDirty = true; } else if (e.kind === "multi") e.items.forEach(mark); };
     if (entry) mark(entry);
     if (painting) {
-      if (entry?.kind === "entity") {
-        const {col:layer,id} = entry, key = layer + "/" + id;
-        const value = entityValue(layer, state[layer][id]);
+      // Один шаг может менять сразу несколько объектов, включая ссылки на них.
+      function record(e) {
+        if (e.kind === "multi") return e.items.forEach(record);
+        if (e.kind !== "entity") return;
+        const layer = e.col, id = String(e.id), key = layer + "/" + id;
+        const value = state[layer][id] ?? null;
         if (JSON.stringify(value) === (painting.baseline.get(key) || "null")) painting.changes.delete(key);
-        else painting.changes.set(key, {layer,id,value});
+        else painting.changes.set(key, {layer,id,value:clone(value)});
       }
+      if (entry) record(entry);
       if ((undoStack.at(-1) || painting.start) === painting.saved) {
         terrDirty = provDirty = false;
         painting.changes.clear();
@@ -1261,7 +1253,7 @@
     sel.replaceChildren(...Object.entries(state.countries).map(([id, c]) => ({ id, n: window.KG.lines.oneLine(c.name) })).sort((a, b) => a.n.localeCompare(b.n, "ru")).map(c => { const o = document.createElement("option"); o.value = c.id; o.textContent = c.n; return o; }));
   }
   $("logoutBtn").onclick = logout;
-  window.addEventListener("beforeunload", e => { if (canPaint() && dirty) { e.preventDefault(); e.returnValue = ""; } });
+  window.addEventListener("beforeunload", e => { if (gm && dirty) { e.preventDefault(); e.returnValue = ""; } });
 
   async function setupToken() {
     const t = await ask("Токен GitHub для публикации", "", {
@@ -1389,34 +1381,39 @@
   const HINT_ERASE_PROV = "Ластик по провинциям: клик стирает провинцию под курсором целиком, протяжка — все провинции на пути (одним шагом Ctrl+Z). С галочкой «Не трогать соседей» стирается только страна, с которой начали, без неё — вся территория в провинции. В режиме «Провинции» земля снимается с провинции. Правая кнопка — двигать карту.";
   const PAINT = ["brush", "pencil", "eraser", "fill", "picker"];
   const MEASURE = ["ruler", "compass"];
-  const PLACE_TOOLS = ["pan", "city", "label", "erase"];
-  // Country edits here affect the caption only. Never send a complete country record.
-  function entityValue(layer, item) {
-    if (!item) return null;
-    return layer === "countries" ? {label: item.label.slice(), size:item.size} : clone(item);
-  }
   function entitySnapshot() {
     const saved = new Map();
-    for (const layer of ["cities", "labels", "countries"]) for (const [id, item] of Object.entries(state[layer])) {
-      saved.set(layer + "/" + id, JSON.stringify(entityValue(layer, item)));
+    for (const layer of COLS) for (const [id, item] of Object.entries(state[layer])) {
+      saved.set(layer + "/" + id, JSON.stringify(item));
     }
     return saved;
   }
+  // The portal has already checked the GM session. Enable the original map tools,
+  // without activating the retired site login, token publisher or wiki drafts.
   const painter = {
-    async open(changed, country, initialTool = "brush") {
+    async open(changed, country, initialTool = "pan") {
       await mapReady;
-      if (initialTool === "brush") await ensureProvinces();
-      else ensureProvinces().catch(() => {}); // города и подписи не зависят от провинций
-      if (gm || painting || viewMode === "globe" || body !== "earth") return false;
+      if (painting) return;
       painting = { changed, start: null, saved: null, busy: false, changes:new Map(), baseline:entitySnapshot() };
-      frame.style.setProperty("--edit-city-scale", Math.max(1, 0.6 / s).toFixed(2));
+      gm = true;
       viewport.tabIndex = -1;
-      const id = country || (sel?.col === "countries" && sel.id);
-      if (id && state.countries[id]) setBrushCountry(id);
-      selProv = null; select(null);
-      if (initialTool === "brush") for (const id of ["countries", "borders"]) battlefield.show(id);
+      frame.classList.add("map-editing");
+      const cities = flat.find(l => l.id === "cities");
+      if (ui.vis.cities == null) {
+        cities.vis = true;
+        if (cities._cb) cities._cb.checked = true;
+        applyLayer(cities);
+      }
+      for (const node of document.querySelectorAll("#toolbar,#brushBar,#stateCard .gm-only,#satPanel .gm-only,#addCountryBtn,#addAllyBtn")) node.classList.remove("gm-only");
+      $("gmLoginBtn").classList.add("hidden");
+      $("gmActions").classList.remove("hidden");
+      buildCountryList(); buildAllyList(); updateCard();
+      if (popCity) fillCityPop();
+      if (globe) refreshSats();
+      if (country && state.countries[country]) setBrushCountry(country);
       setTool(initialTool);
-      return true;
+      if (initialTool === "brush") await ensureProvinces();
+      else ensureProvinces().catch(() => {});
     },
     get active() { return !!painting; },
     get busy() { return !!painting?.busy; },
@@ -1442,42 +1439,28 @@
         painting.busy = false;
       }
     },
-    close() {
-      if (!painting || painting.busy || stroke || drag) return;
-      const discard = dirty;
-      painting = null;
-      selProv = null; select(null);
-      frame.classList.remove("placing");
-      dirty = terrDirty = provDirty = false;
-      undoStack.length = redoStack.length = 0;
-      updUndo(); setTool("pan");
-      if (discard) location.reload();
-    }
   };
   function setTool(t) {
-    if (!gm && !MEASURE.includes(t) && !(painting && (PAINT.includes(t) || PLACE_TOOLS.includes(t)))) t = "pan";
+    if (!gm && !MEASURE.includes(t)) t = "pan";
     if (viewMode === "globe" && t !== "pan") t = "pan";
-    if (tool === "ruler" && t !== "ruler") finishRuler();
     if (painting) {
-      const placing = PLACE_TOOLS.includes(t) && viewMode === "flat" && body === "earth";
-      frame.classList.toggle("placing", placing);
-      if (placing) showCityTier(3);
-      if (t !== tool) {
-        lastClick.t = 0;
-        if (sel || selProv) { selProv = null; select(null); }
+      if (t !== tool) lastClick.t = 0;
+      if (t === "city") battlefield.show("cities");
+      if (t === "label") battlefield.show("labels");
+      if (PAINT.includes(t) || t === "erase") {
+        selProv = null;
+        select(null);
       }
     }
+    if (tool === "ruler" && t !== "ruler") finishRuler();
     tool = t;
     frame.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("active", b.dataset.tool === t));
     viewport.className = "viewport tool-" + t;
     if (typeof placeSizeBar === "function") placeSizeBar();
-    $("brushBar").classList.toggle("hidden", !canPaint() || !PAINT.includes(t) || t === "picker");
+    $("brushBar").classList.toggle("hidden", !gm || !PAINT.includes(t) || t === "picker");
     // панель инструментов опускается под панель кисти, если та переносится на несколько строк
     requestAnimationFrame(() => { const bb = $("brushBar"); frame.style.setProperty("--bbh", bb.classList.contains("hidden") ? "0px" : bb.offsetHeight + "px"); });
-    $("hint").textContent = viewMode === "globe" ? HINT_GLOBE : MEASURE.includes(t) ? HINTS[t] : canPaint() ? HINTS[t] || "" : "Левая кнопка мыши — двигать карту. Колесо — масштаб. Клик по стране выбирает её, по значку города открывает карточку.";
-    if (painting && t === "pan") $("hint").textContent = "Перетащите город или надпись. Двойной щелчок — правка, Del — удалить город или свободную надпись. Ctrl+S — сохранить.";
-    if (painting && t === "erase") $("hint").textContent = "Нажмите на город или свободную надпись, чтобы удалить. Ctrl+Z — вернуть.";
-    if (painting && t === "label") $("hint").textContent = "Щёлкните в том месте карты, где нужна надпись.";
+    $("hint").textContent = viewMode === "globe" ? HINT_GLOBE : MEASURE.includes(t) ? HINTS[t] : gm ? HINTS[t] || "" : "Левая кнопка мыши — двигать карту (карта бесшовная, листается по кругу), колесо — масштаб. Клик по стране выбирает её, статья — кнопкой «Статья» в легенде; по значку города — карточка города — карточка города.";
     const sz = $("bbSize");
     if (t === "pencil") { sz.max = 4; sz.value = pencilSize; } else { sz.max = 120; sz.value = brushSize; }
     $("bbSizeVal").textContent = sz.value;
@@ -1492,8 +1475,8 @@
     $("bbErase").classList.toggle("hidden", !er);
     $("bbSizeBox").classList.toggle("hidden", ep);
     viewport.classList.toggle("erase-prov", ep);
-    cursorEl.style.display = canPaint() && ["brush", "pencil", "eraser"].includes(tool) && !ep ? "" : "none";
-    if (er && canPaint() && viewMode !== "globe") $("hint").textContent = ep ? HINT_ERASE_PROV : HINTS.eraser;
+    cursorEl.style.display = gm && ["brush", "pencil", "eraser"].includes(tool) && !ep ? "" : "none";
+    if (er && gm && viewMode !== "globe") $("hint").textContent = ep ? HINT_ERASE_PROV : HINTS.eraser;
     // стирать по провинциям вслепую неудобно — показываем их границы
     if (ep) { const l = flat.find(x => x.id === "provBorders"); if (l && !isVisible(l)) { ui.vis.provBorders = true; applyLayer(l); buildLayerList(); saveUi(); } }
     updateCursorSize();
@@ -1532,12 +1515,13 @@
     const color = `hsl(${hue} 65% 66%)`;
     const cv = document.createElement("canvas").getContext("2d"); cv.fillStyle = color;
     const cx = (viewport.clientWidth / 2 - tx) / s, cy = (viewport.clientHeight / 2 - ty) / s;
-    commit("countries", id, null, { id, layer: "", name, color: cv.fillStyle, label: [Math.round(cx), Math.round(cy)], size: 14, flag: null });
+    commit("countries", id, null, { id, layer: "", name, color: cv.fillStyle, label: pointOnMap(cx,cy), size: 14, flag: null });
     setBrushCountry(id); select({ col: "countries", id }); setTool("brush");
     toast("Нарисуйте территорию кистью");
   };
   async function deleteProvince(id) {
     const c = state.provinces[id]; if (!c) return;
+    await ensureProvinces();
     const ok = await ask("Удалить провинцию «" + c.name + "»?", "", { confirm: true, note: "Её земля останется без провинции. Ctrl+Z — вернуть." });
     if (!ok) return;
     const ch = P.beginStroke(), b = P.bbox[+id];
@@ -1574,6 +1558,11 @@
     items.push({ kind: "entity", col: "countries", id: String(id), before: clone(c), after: null });
     // провинции удалённой страны теперь на ничьей земле — не оставляем ссылку на несуществующую страну
     for (const p of Object.values(state.provinces || {})) if (p.c === String(id)) items.push({ kind: "entity", col: "provinces", id: p.id, before: clone(p), after: Object.assign(clone(p), { c: "" }) });
+    for (const [col, key] of [["alliances","leader"],["satellites","owner"]]) {
+      for (const obj of Object.values(state[col])) if (String(obj[key]) === String(id)) {
+        items.push({kind:"entity", col, id:obj.id, before:clone(obj), after:{...obj, [key]:""}});
+      }
+    }
     const entry = { kind: "multi", items };
     applyEntry({ kind: "multi", items: items.filter(i => i.kind === "entity") }, false);
     recompute(stroke.labels);
@@ -1678,13 +1667,19 @@
     pctx().clearRect(0, 0, W, H);
     if (!res.idx.length) return;
     recomputeAny(res);
-    pushUndo({ kind: "paint", stroke: res });
+    const change = { kind: "paint", stroke: res };
     // у новой страны/провинции ставим подпись туда, где её начали рисовать
     if (gm && st.v && !st.hadBox) {
       const col = E === P ? "provinces" : "countries";
       const c = state[col][String(st.v)], lp = E.labelPoint(st.v);
-      if (c && lp) { const a = clone(c); a.label = lp; setEntity(col, String(st.v), a); }
+      if (c && lp) {
+        const label = {kind:"entity", col, id:String(st.v), before:clone(c), after:{...clone(c),label:lp}};
+        applyEntry(label, false);
+        pushUndo({kind:"multi", items:[change,label]});
+        return;
+      }
     }
+    pushUndo(change);
   }
   function doFill(p) {
     const v = paintValue(); if (v == null) return;
@@ -1722,12 +1717,13 @@
   }
   $("bbMode").addEventListener("change", syncBrushMode);
   $("addProvBtn").onclick = async () => {
+    await ensureProvinces();
     const name = await ask("Название новой провинции", "Новая провинция", { multiline: true });
     if (!name) return;
     let id = 1; while (state.provinces[id] || P.bbox[id]) id++;
     if (id > 65535) { toast("Слишком много провинций"); return; }
     const cx = (viewport.clientWidth / 2 - tx) / s, cy = (viewport.clientHeight / 2 - ty) / s;
-    commit("provinces", String(id), null, { id: String(id), name, real: "", type: "", label: [Math.round(cx), Math.round(cy)], size: 5, c: brushCountry || "" });
+    commit("provinces", String(id), null, { id: String(id), name, real: "", type: "", label: pointOnMap(cx,cy), size: 5, c: brushCountry || "" });
     setBrushProv(id); setTool("brush");
     toast("Нарисуйте территорию провинции кистью");
   };
@@ -1743,54 +1739,11 @@
   }
   const uid = p => p + Date.now().toString(36) + Math.floor(Math.random() * 1e3);
 
-  function selectPlace(ent) {
-    selProv = null;
-    if (ent.col === "countries") stateCardClosed = ent.id;
-    select(ent);
-    setSizeTargets(ent.col === "cities" ? [] : [ent]);
-    viewport.focus({preventScroll:true});
-  }
-  function deletePlace(ent) {
-    if (!painting || painting.busy || viewMode !== "flat" || body !== "earth" || drag) return;
-    if (!removable(ent)) { toast("Удалить можно только город или свободную надпись."); return; }
-    const item = state[ent.col][ent.id];
-    if (!item) return;
-    commit(ent.col, ent.id, item, null);
-    toast((ent.col === "cities" ? "Город удалён." : "Надпись удалена.") + " Ctrl+Z — вернуть.");
-  }
-  async function editLabel(id, position) {
-    const before = state.labels[id];
-    let text = before?.text || "", note = "Shift+Enter — новая строка. До 600 символов.";
-    do {
-      text = await ask(before ? "Изменить надпись" : "Новая надпись", text, {multiline:true, note});
-      if (!text) return;
-      note = "До 600 знаков. Уберите угловые скобки и прямые или обратные кавычки.";
-    } while (text.length > 600 || invalidText(text));
-    if (!painting || viewMode !== "flat") return;
-    if (before?.text !== text) {
-      const item = before ? {...before, text} : {id, text, x:position[0], y:position[1], size:14};
-      commit("labels",id,before,item);
-    }
-    setTool("pan");
-    selectPlace({col:"labels",id});
-  }
-
   async function handleClick(ent, p) {
     if (tool === "ruler") { rulerAdd(p); return; }
-    if (painting) {
-      if (tool === "pan" && movable(ent)) { selectPlace(ent); return; }
-      if (tool === "erase") { deletePlace(ent); return; }
-      if (tool === "city" || tool === "label") {
-        if (p[1] < 0 || p[1] >= H) { toast("Выберите точку внутри карты."); return; }
-        const point = pointOnMap(...p);
-        if (tool === "city") await editCity(uid("ct"), point);
-        else await editLabel(uid("l"), point);
-        return;
-      }
-    }
     if (tool === "pan" && !painting && forcesTabOpen()) { clickZone(p); return; } // вкладка «Войска»: клик выбирает зону
     if (tool === "compass") return;
-    if (!canPaint() || tool === "pan") {
+    if (!gm || tool === "pan") {
       const pid = P.ids ? P.at(p[0], p[1]) : 0;
       const provOn = isVisible(flat.find(x => x.id === "provBorders"));
       selProv = provOn && pid && state.provinces[String(pid)] ? String(pid) : null;
@@ -1804,19 +1757,22 @@
     }
     if (tool === "fill") { doFill(p); return; }
     if (tool === "picker") { if (pick(p)) setTool("brush"); return; }
+    if ((tool === "city" || tool === "label") && (p[1] < 0 || p[1] >= H)) return;
     if (tool === "city") {
       const name = await ask("Название нового города", "", { multiline: true });
       if (!name) return;
       const id = uid("ct");
-      commit("cities", id, null, { id, name, x: Math.round(p[0] * 10) / 10, y: Math.round(p[1] * 10) / 10 });
-      select({ col: "cities", id }); editCity(id);
+      commit("cities", id, null, { id, name, x: pointOnMap(...p)[0], y: pointOnMap(...p)[1] });
+      select({ col: "cities", id }); await editCity(id);
+      if (painting) viewport.focus({preventScroll:true});
       return;
     }
     if (tool === "label") {
       const text = await ask("Новая подпись", "", { multiline: true });
       if (!text) return;
       const id = uid("l");
-      commit("labels", id, null, { id, text, x: Math.round(p[0]), y: Math.round(p[1]), size: 14 });
+      commit("labels", id, null, { id, text, x: pointOnMap(...p)[0], y: pointOnMap(...p)[1], size: 14 });
+      select({col:"labels",id});
       return;
     }
     if (tool === "erase") {
@@ -1851,6 +1807,7 @@
   viewport.addEventListener("selectstart", e => e.preventDefault());
   viewport.addEventListener("pointerdown", e => {
     if (e.pointerType === "mouse" && e.button !== 0) return; // средняя и правая кнопки карту не двигают
+    if (painting && e.button === 0) viewport.focus({preventScroll:true});
     if (e.button === 0) { const sl = window.getSelection(); if (sl && sl.rangeCount && !sl.isCollapsed) sl.removeAllRanges(); }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     viewport.setPointerCapture(e.pointerId);
@@ -1873,12 +1830,12 @@
     const panButton = spaceDown;
     const noPan = false;
     if (!panButton && tool === "compass") { compassStart(p); drag = { kind: "compass" }; holdWrap = true; return; }
-    if (canPaint() && !panButton && ["brush", "pencil", "eraser"].includes(tool)) {
+    if (gm && !panButton && ["brush", "pencil", "eraser"].includes(tool)) {
       if (e.altKey) { pick(p); return; }
       if (startStroke(p)) { drag = { kind: "paint" }; holdWrap = true; }
       return;
     }
-    if (canPaint() && !panButton && tool === "pan" && movable(ent) && state[ent.col][ent.id]) {
+    if (gm && !panButton && tool === "pan" && movable(ent) && state[ent.col][ent.id]) {
       drag = { kind: "move", ent, sx: e.clientX, sy: e.clientY, p0: p, before: clone(state[ent.col][ent.id]), moved: false };
       holdWrap = true;
       return;
@@ -1888,7 +1845,7 @@
   viewport.addEventListener("pointermove", e => {
     if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const p = toMap(e);
-    if (canPaint() && cursorEl.style.display !== "none") { cursorEl.setAttribute("cx", p[0]); cursorEl.setAttribute("cy", p[1]); }
+    if (gm && cursorEl.style.display !== "none") { cursorEl.setAttribute("cx", p[0]); cursorEl.setAttribute("cy", p[1]); }
     if (tool === "ruler" && ruler && !drag) { ruler.cursor = p; renderMeasure(); }
     if (pinch && pointers.size === 2) {
       const [a, b] = [...pointers.values()], r = viewport.getBoundingClientRect();
@@ -1913,7 +1870,7 @@
       }
       if (!drag.moved) return;
       const dx = p[0] - drag.p0[0], dy = p[1] - drag.p0[1], b = drag.before, en = state[drag.ent.col][drag.ent.id];
-      if (drag.ent.col === "countries") en.label = pointOnMap(b.label[0]+dx, b.label[1]+dy);
+      if (drag.ent.col === "countries" || drag.ent.col === "provinces") en.label = pointOnMap(b.label[0]+dx, b.label[1]+dy);
       else [en.x, en.y] = pointOnMap(b.x+dx, b.y+dy);
       RENDER[drag.ent.col](drag.ent.id);
     }
@@ -1930,7 +1887,7 @@
       frame.classList.remove("moving-place");
       const item = state[d.ent.col][d.ent.id];
       if (JSON.stringify(d.before) !== JSON.stringify(item)) commit(d.ent.col,d.ent.id,d.before,item);
-      if (painting) selectPlace(d.ent);
+      if (painting) { lastClick.t = 0; handleClick(d.ent, toMap(e)); }
       return;
     }
     if (e.type === "pointercancel" || (d.kind === "pan" && (d.moved || d.panOnly))) return;
@@ -1939,10 +1896,6 @@
     const dbl = now - lastClick.t < 380 && lastClick.key === key && Math.hypot(e.clientX - lastClick.x, e.clientY - lastClick.y) < 8;
     lastClick = { t: dbl ? 0 : now, key, x: e.clientX, y: e.clientY };
     if (dbl && tool === "ruler") { finishRuler(); return; }
-    if (dbl && painting && tool === "pan" && removable(ent)) {
-      if (ent.col === "cities") editCity(ent.id); else editLabel(ent.id);
-      return;
-    }
     if (dbl && gm && ent && (tool === "pan")) { if (ent.col === "cities") editCity(ent.id); else rename(ent); return; }
     if (dbl) return;
     handleClick(ent, p);
@@ -1953,7 +1906,7 @@
 
   window.addEventListener("keydown", e => {
     if (!$("page-map").classList.contains("active")) return;
-    if (painting && (painting.busy || stroke || viewMode === "globe" || body !== "earth" || e.isComposing || e.defaultPrevented ||
+    if (painting && (painting.busy || stroke || body !== "earth" || viewport.classList.contains("drawing-front") || e.isComposing || e.defaultPrevented ||
       document.querySelector("dialog[open],.modal:not(.hidden):not(.closing)"))) return;
     if (painting && drag) { if (e.key === "Escape") cancelMove(); return; }
     if (document.body.classList.contains("moon-mode")) return; // на Луне свои клавиши
@@ -1961,18 +1914,23 @@
     if (!painting && !$("modal").classList.contains("hidden")) return;
     if (e.key === "Escape" && popCity) closeCityPop();
     else if (e.key === "Escape" && !stateCard.classList.contains("hidden") && sel) { stateCardClosed = sel.id; stateCard.classList.add("hidden"); if (!gm) return; }
-    if (e.code === "Space") { spaceDown = true; if (canPaint()) e.preventDefault(); }
+    if (e.code === "Space") { spaceDown = true; if (gm) e.preventDefault(); }
     if (MEASURE.includes(tool)) {
       if (e.key === "Enter") { finishRuler(); return; }
       if (e.key === "Escape") { ruler = null; circleDraft = null; renderMeasure(); return; }
     }
-    if (!canPaint()) return;
+    if (!gm) return;
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && (k === "z" || k === "я")) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if ((e.ctrlKey || e.metaKey) && (k === "y" || k === "н")) { e.preventDefault(); redo(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (painting && e.key === "Delete") {
-      if (!e.repeat && tool === "pan" && removable(sel)) { e.preventDefault(); deletePlace(sel); }
+    if (painting && viewMode === "globe") return;
+    if (e.key === "Delete" || e.code === "Delete" || e.key === "Del") {
+      if (!e.repeat && removable(sel)) {
+        e.preventDefault();
+        commit(sel.col, sel.id, state[sel.col][sel.id], null);
+        lastClick.t = 0;
+      }
       return;
     }
     if (k === "[" || k === "х" || k === "]" || k === "ъ") {
@@ -1984,7 +1942,6 @@
     if ((e.key === "+" || e.key === "=" || e.key === "-" || e.key === "_") && sizeTargets.some(sbEnt) && tool === "pan") {
       bumpSize(sizeTargets.filter(sbEnt)[0], e.key === "-" || e.key === "_" ? -1 : 1); return;
     }
-    if (gm && e.key === "Delete" && sel) { if (sel.col === "countries") deleteCountry(sel.id); else commit(sel.col, sel.id, state[sel.col][sel.id], null); return; }
     const map = { v: "pan", м: "pan", b: "brush", и: "brush", p: "pencil", з: "pencil", e: "eraser", у: "eraser", g: "fill", п: "fill", i: "picker", ш: "picker", c: "city", с: "city", n: "label", т: "label", d: "erase", в: "erase" };
     if (map[k]) setTool(map[k]);
   });
@@ -2139,7 +2096,6 @@
   function globeShow() {
     const sh = {};
     flat.forEach(l => { if (!l.internal) { sh[l.id] = isVisible(l); if (ui.hl[l.id]) sh["hl_" + l.id] = true; } });
-    if (painting) sh.cities = sh.labels = true;
     sh.landDark = true; // подложка суши всегда видна
     return sh;
   }
@@ -2461,7 +2417,15 @@
     }
     globeDirty();
   }
-  function refreshSats() { if (!state) return; rebuildSatItems(); if (viewMode === "globe" || $("satList").childElementCount) { buildSatList(); buildTypeList(); buildDebrisList(); } globeDirty(); }
+  function refreshSats() {
+    if (!state) return;
+    rebuildSatItems();
+    if (viewMode === "globe" || $("satList").childElementCount) {
+      buildSatList(); buildTypeList(); buildDebrisList();
+      if (painting) window.dispatchEvent(new Event("atlas-orbits"));
+    }
+    globeDirty();
+  }
 
   // ---------- формы ГМа (спутник, тип) ----------
   function openForm(title, fields, values) {
@@ -2509,7 +2473,6 @@
       KG.showModal(m);
       setTimeout(() => { const first = body.querySelector("input,select"); if (first) first.focus(); }, 0);
       const ok = $("formOk"), cancel = $("formCancel");
-      ok.textContent = painting ? "Применить" : "Сохранить";
       function done(v) { KG.hideModal(m); ok.onclick = cancel.onclick = null; resolve(v); }
       ok.onclick = () => {
         const v = read();
@@ -2562,6 +2525,10 @@
   }
   async function deleteSat(id) {
     const c = state.satellites[id]; if (!c || !gm) return;
+    if (Object.values(state.debris).some(event => event.a === id || event.b === id)) {
+      toast("Сначала удалите связанное событие столкновения.");
+      return;
+    }
     const ok = await ask("Удалить спутник «" + c.name + "»?", "", { confirm: true, note: "Ctrl+Z — вернуть." });
     if (!ok) return;
     commit("satellites", id, c, null); refreshSats();
@@ -3317,7 +3284,7 @@
     show(id,on=true){const layer=flat.find(l=>l.id===id); if(!layer)return;ui.vis[id]=on;if(layer._cb)layer._cb.checked=on;applyLayer(layer);saveUi()},
     province(x,y){return P.ids?P.at(x,y):0}
   };
-  window.KGMap = { battlefield, get state() { return state; }, get dirty() { return dirty || terrDirty || provDirty; }, publishFiles, pathsFiles, afterPublish, scaleCities, popByCountry, countryPop, cityOwner, setCurrency, curText: cu => curText(cu), fmtMln: p => fmtMln(p), ready: () => mapReady, stateReady: () => stateReady, login, logout, select, focusCountry, setTool, fit, T, setView3, measures, get globe() { return globe; }, get view() { return { s, tx, ty }; }, get gm() { return gm; }, get fonts() { return currentFonts(); }, get fontScale() { return fontScales(); }, get sat() { return satUi; } };
+  window.KGMap = { battlefield, get state() { return state; }, get dirty() { return dirty || terrDirty || provDirty; }, publishFiles, pathsFiles, afterPublish, scaleCities, popByCountry, countryPop, cityOwner, setCurrency, curText: cu => curText(cu), fmtMln: p => fmtMln(p), ready: () => mapReady, stateReady: () => stateReady, login, logout, select, focusCountry, setTool, fit, T, setView3, measures, get globe() { return globe; }, get view() { return { s, tx, ty }; }, get gm() { return gm && !painting; }, get fonts() { return currentFonts(); }, get fontScale() { return fontScales(); }, get sat() { return satUi; } };
   window.KGMap.firstView = async () => {
     if (window.KG.route.parts[1] !== "earth") return;
     await mapReady;

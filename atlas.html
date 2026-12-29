@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><script>window.atlasData=fetch("data/map.json",{cache:"no-cache",priority:"high"}).then(r=>r.ok?r.json():null).catch(()=>null)</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Beyond Earth — Вики</title><link rel="modulepreload" href="/KhatumGames/navigation.js?v=41d0a914a1c7"><link rel="modulepreload" href="/KhatumGames/home.js?v=9c22978daa21"><link rel="modulepreload" href="/KhatumGames/publisher.js?v=436bcfa3940c"><link rel="preload" href="/KhatumGames/countries.json" as="fetch" crossorigin>
+<title>Beyond Earth — Вики</title><link rel="modulepreload" href="/KhatumGames/navigation.js?v=7e1fb92f3a53"><link rel="modulepreload" href="/KhatumGames/home.js?v=9c22978daa21"><link rel="modulepreload" href="/KhatumGames/publisher.js?v=61aac343048b"><link rel="preload" href="/KhatumGames/countries.json" as="fetch" crossorigin>
 <meta name="description" content="Khatum Games — вики мира после Великого Потопа: интерактивная карта, глобус, Луна и лор.">
 <link rel="icon" href="assets/logo.jpg" type="image/jpeg">
 
@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="css/ui.css?v=20261118b">
 <link rel="stylesheet" href="css/beyond.css?v=6">
 <link rel="stylesheet" href="css/calc.css?v=7">
-<script>window.KGConflictLayer=true</script><script src="/KhatumGames/markers.js"></script><link rel="stylesheet" href="/KhatumGames/fonts.css"><link rel="stylesheet" href="/KhatumGames/home.css?v=da8af1dfce3f"><link rel="stylesheet" href="/KhatumGames/atlas.css?v=7673f3432100"><link rel="stylesheet" href="/KhatumGames/dossier.css?v=1e25427f1c7a"><link rel="stylesheet" href="/KhatumGames/archive.css"><script type="module" src="/KhatumGames/atlas-ui.js?v=e90187b39739"></script><style>#gmBar,.sound-box{display:none!important}</style><style>#standby:not([hidden]) {
+<script>window.KGConflictLayer=true</script><script src="/KhatumGames/markers.js"></script><link rel="stylesheet" href="/KhatumGames/fonts.css"><link rel="stylesheet" href="/KhatumGames/home.css?v=da8af1dfce3f"><link rel="stylesheet" href="/KhatumGames/atlas.css?v=56cf1cfe7583"><link rel="stylesheet" href="/KhatumGames/dossier.css?v=1e25427f1c7a"><link rel="stylesheet" href="/KhatumGames/archive.css"><script type="module" src="/KhatumGames/atlas-ui.js?v=59a912b71843"></script><style>#gmBar:not(.map-login):not(.map-admin),.sound-box{display:none!important}</style><style>#standby:not([hidden]) {
   position: fixed;
   inset: 0;
   z-index: 2147483647;
@@ -377,7 +377,7 @@ html:has(#standby:not([hidden])) { overflow: hidden }
 
         <!-- Инструменты (только ГМ) -->
         <div class="toolbar panel gm-only" id="toolbar">
-          <button data-tool="pan" class="active" title="Выбор и перемещение городов и надписей (V)">✥<span>Выбор</span></button>
+          <button data-tool="pan" class="active" title="Выбор и перемещение (V)">✥<span>Выбор</span></button>
           <button data-tool="brush" title="Кисть: закрасить территорию страной (B)">🖌<span>Кисть</span></button>
           <button data-tool="pencil" title="Карандаш: точная правка границы (P)">✎<span>Карандаш</span></button>
           <button data-tool="eraser" title="Ластик: убрать территорию (E)">⌫<span>Ластик</span></button>
@@ -385,8 +385,8 @@ html:has(#standby:not([hidden])) { overflow: hidden }
           <button data-tool="picker" title="Пипетка: взять страну с карты (I)">⊙<span>Пипетка</span></button>
           <div class="sep"></div>
           <button data-tool="city" title="Добавить город (C)">🏙<span>Город</span></button>
-          <button data-tool="label" title="Добавить надпись (N)">Aa<span>Надпись</span></button>
-          <button data-tool="erase" title="Удалять города и надписи по клику (D). Del удаляет выбранный объект">✕<span>Удалить</span></button>
+          <button data-tool="label" title="Добавить подпись (N)">Aa<span>Подпись</span></button>
+          <button data-tool="erase" title="Удалить объект (D)">✕<span>Удалить</span></button>
           <div class="sep"></div>
           <button id="undoBtn" title="Отменить (Ctrl+Z)">↶<span>Назад</span></button>
           <button id="redoBtn" title="Вернуть (Ctrl+Y)">↷<span>Вперёд</span></button>
@@ -666,7 +666,7 @@ html:has(#standby:not([hidden])) { overflow: hidden }
 <script src="js/globe.js?v=places1"></script>
 
 <script src="js/wrap.js?v=20261115a"></script>
-<script src="js/map.js?v=places1"></script>
+<script src="js/map.js?v=map3312754a"></script>
 <script src="js/moon-names.js?v=20261115a"></script>
 <script src="js/moon.js?v=20261122a"></script>
 <script src="js/lore-extra.js?v=2"></script>

@@ -69,32 +69,47 @@ body>main{width:100%;height:100%;min-width:0}
  #loreGrid>.lore-cell:nth-child(n+4){grid-column:span 3}
 }
 
-/* Editing is available to the GM without obscuring map controls. */
-#paintDock{position:absolute;top:var(--row1);right:10px;z-index:13;font:600 13px/1.2 var(--font-body,sans-serif)}
-#paintDock :is(button,a){display:inline-flex;align-items:center;justify-content:center;min-height:var(--ctl-h);padding:5px 12px;background:#0b2335;color:#b8eff4;border:1px solid #438393;border-radius:4px;text-decoration:none;cursor:pointer;font:inherit}
-#paintDock #paintSave:not(:disabled),#paintDock :is(a,button):not(:disabled):hover{background:#75e3dd;border-color:#75e3dd;color:#061a24}
-#paintDock button:disabled{color:#7f9eae;cursor:default}
-#paintActions{display:flex;align-items:center;gap:6px}
-#paintDock [hidden],.moon-mode #paintDock{display:none}
-@media(max-width:1850px){
- #mapFrame:has(#paintDock) .map-title{display:none}
+/* The original Earth editor uses the atlas toolbar and the selected object's card. */
+#gmBar.map-admin :is(#ghBtn,#pwBtn,#logoutBtn),.moon-mode #gmBar,
+#mapFrame.map-editing :is(.map-title,.prov-title,.country-title),#mapFrame:has(.map-login) .map-title{display:none}
+#gmBar .gm-actions{white-space:nowrap}
+#mapFrame.map-editing #viewport:focus{outline:none}
+#mapFrame.map-editing:not(.moving) #citiesLayer{visibility:visible!important}
+#mapFrame.map-editing #citiesLayer .city:is([data-added],.is-sel){display:inline!important}
+#mapFrame.map-editing .sc-cur{background:#071630;color:var(--text);border:1px solid var(--line-dim);max-width:100%}
+#mapFrame.map-editing:has(#stateCard:not(.hidden)) .hint{display:none}
+#mapFrame.map-editing:has(#brushBar:not(.hidden)) #stateCard{visibility:hidden}
+#mapFrame.map-editing .tool-pan :is(.lbl-country,.lbl-custom,.lbl-prov,.city use,.city circle){cursor:move;pointer-events:all}
+#mapFrame.map-editing .tool-pan .lbl-custom{pointer-events:bounding-box}
+#mapFrame.map-editing .lbl-custom.is-sel{fill:#9dfff6!important;text-decoration:underline}
+#mapFrame.map-editing.moving-place :is(#cityPop,#sizeBar,#stateCard){visibility:hidden}
+#mapFrame.map-editing #toolbar .sep{flex:none}
+#mapFrame.map-editing #toolbar [data-tool=city]{font-family:var(--font-body,sans-serif)}
+#mapFrame.map-editing #toolbar{max-height:calc(100% - max(var(--row3),var(--row2) + var(--bbh,0px) + 8px) - 74px)}
+#mapFrame.map-editing #toolbar button{flex:none}
+#mapFrame.map-editing #brushBar{z-index:10}
+#mapFrame.map-editing #viewport:not(.tool-pan) #conflictsLayer *{pointer-events:none}
+#mapFrame.map-editing #battleToggle{top:var(--row2)}
+#mapFrame.map-editing:has(#brushBar:not(.hidden)) #battleToggle{display:none}
+#mapFrame.map-editing #battlePanel{left:84px;max-width:calc(100% - 94px)}
+#mapFrame.map-editing.globe-mode #satPanel{top:var(--row2);max-height:calc(100% - var(--row2) - 12px)}
+#mapFrame.map-editing #bbProv{white-space:normal}
+#mapFrame.map-editing #viewport:is(.tool-pencil,.tool-brush,.tool-eraser),#mapFrame.map-editing #viewport:is(.tool-pencil,.tool-brush,.tool-eraser) *{cursor:crosshair}
+@media(min-width:901px){
+ #mapFrame.map-editing #toolbar{top:max(var(--row3),calc(var(--row2) + var(--bbh,0px) + 8px))}
 }
-#paintStatus:not(:empty){padding:6px 10px;background:#071626ed;color:#b0f6e8;border-radius:4px}
-#mapFrame.painting:not(.globe-mode,.moon-mode) :is(#battlePanel,#battleToggle,.map-title,#addProvBtn){display:none}
-#mapFrame.painting.placing :is(#citiesLayer,#labelsLayer){display:block!important}
-#mapFrame.painting.placing:not(.moving) #citiesLayer{visibility:visible!important}
-#mapFrame.painting.placing #citiesLayer .city{display:inline!important}
-#mapFrame.painting.placing[data-cz="0"] .city .ci{transform:scale(var(--edit-city-scale,1))}
-#mapFrame.painting .tool-pan :is(.lbl-country,.lbl-custom,.city use,.city circle){cursor:move;pointer-events:all}
-#mapFrame.painting .tool-erase :is(.lbl-custom,.city use,.city circle){cursor:not-allowed}
-#mapFrame.painting .tool-pan .lbl-custom{pointer-events:bounding-box}
-#mapFrame.painting .lbl-custom.is-sel{stroke:#021326;fill:#9dfff6!important;text-decoration:underline}
-#mapFrame.painting.moving-place :is(#cityPop,#sizeBar,#stateCard){visibility:hidden}
-#mapFrame.painting #viewport:focus{outline:none}
-#mapFrame.painting #cpDelete{color:#ffb6a8;margin-left:10px}
-#mapFrame.painting #cpDelete:hover,#mapFrame.painting #toolbar [data-tool=erase].active{color:#ffe2dc;background:#53272c;border-color:#da8577}
-#mapFrame.painting #toolbar .sep{flex:none}
-#mapFrame.painting #toolbar [data-tool=city]{font-family:var(--font-body,sans-serif)}
+@media(max-width:900px){
+ #mapFrame.map-editing #toolbar{max-height:65px}
+ #mapFrame.map-editing #battleToggle{top:var(--row2);left:6px;max-width:calc(100% - 245px);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ #mapFrame.map-editing #battlePanel{left:6px;max-width:calc(100% - 12px);z-index:13}
+ #mapFrame.map-editing #brushBar{top:calc(var(--row3) + 64px);max-height:34%;overflow:auto;white-space:normal}
+ #mapFrame.map-editing.globe-mode #satPanel{top:var(--row3);max-height:calc(100% - var(--row3) - 8px)}
+ #mapFrame.map-editing #cityPop{bottom:6px;left:6px;top:auto;width:calc(100% - 12px);max-height:42%;overflow-y:auto;transform:none!important}
+}
+@media(max-width:520px){
+ #gmBar .gm-badge{display:none}
+ #mapFrame.map-editing #battleToggle{max-width:calc(100% - 218px)}
+}
 #mapFrame .g-custom{color:#ffd4ef;text-transform:none}
 #formModal,#modal{z-index:210}
 #formModal .form-box,#modal .modal-box{background:#091b2b;border:1px solid #377187;border-radius:6px;clip-path:none;box-shadow:0 12px 54px #000b}
@@ -103,79 +118,18 @@ body>main{width:100%;height:100%;min-width:0}
 #formModal .f-row small{font-size:12px}
 #formModal .modal-btns button,#modal .modal-btns button{min-height:34px}
 #formModal #formOk,#modal #modalOk{background:#6fe4de;color:#081d27}
-#mapFrame.painting:not(.globe-mode,.moon-mode) #toolbar,
-#mapFrame.painting:not(.globe-mode,.moon-mode) #brushBar:not(.hidden){display:flex!important;z-index:12;background:#071827f7;border:1px solid #31546b;border-radius:5px;clip-path:none}
-#mapFrame.painting #toolbar{top:calc(var(--row2) + var(--bbh,0px) + 8px);max-height:calc(100% - var(--row2) - var(--bbh,0px) - 85px);overflow-y:auto}
-#mapFrame.painting #toolbar button{color:#9edce4;min-height:40px;cursor:pointer}
-#mapFrame.painting #toolbar button span{font-size:11px;color:inherit}
-#mapFrame.painting #toolbar button.active{background:#194755;color:#a6faf7;border-color:#66d6cf;box-shadow:none}
-#mapFrame.painting #brushBar{font:500 13px/1.3 var(--font-body,sans-serif);gap:5px 12px}
-#mapFrame.painting #brushBar select{font:inherit;min-height:27px}
-#mapFrame.painting #bbCountry{max-width:min(260px,100%)}
-#mapFrame.painting #bbProv{white-space:normal}
-#mapFrame.painting #viewport:is(.tool-pencil,.tool-brush,.tool-eraser),#mapFrame.painting #viewport:is(.tool-pencil,.tool-brush,.tool-eraser) *{cursor:crosshair}
-#mapFrame.painting #conflictsLayer *{pointer-events:none}
-.atlas-editor .atlas-edit{width:100%;margin-bottom:12px}
-@media(max-width:1260px){
- #paintStatus{display:none}
- #paintDock :is(button,a){padding-inline:7px}
-}
-@media(min-width:901px) and (max-width:1140px){
- #mapFrame.painting #viewSwitch .lbl{display:none}
-}
-@media(max-width:900px){
- #paintDock{right:6px;font-size:12px}
- #paintDock :is(button,a){padding:4px 7px}
- #mapFrame.painting #toolbar{top:var(--row2);max-height:62px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
- #mapFrame.painting #brushBar{top:106px;max-height:32%;overflow-y:auto;padding:6px 8px;white-space:normal}
- #mapFrame.painting #toolbar button{min-width:55px}
-}
-@media(max-width:430px){
- #paintDock{top:var(--row2)}
- #mapFrame.painting #toolbar{top:var(--row3)}
- #mapFrame.painting #brushBar{top:146px}
-}
-@media(max-width:690px){
- #mapFrame.painting:not(.globe-mode,.moon-mode) #toolbar{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;max-height:100px;padding:4px}
- #mapFrame.painting #toolbar button{min-width:0;width:100%;padding-inline:0}
- #mapFrame.painting #toolbar button span{font-size:clamp(8px,2.4vw,11px);letter-spacing:0}
- #mapFrame.painting #toolbar .sep,#mapFrame.painting #measureBar{display:none}
- #mapFrame.painting #brushBar{top:calc(var(--row2) + 99px)}
- #mapFrame.painting #cityPop{bottom:6px;left:6px;top:auto;width:calc(100% - 12px);max-height:42%;overflow-y:auto;transform:none!important}
-}
-@media(max-width:430px){
- #mapFrame.painting #brushBar{top:calc(var(--row3) + 99px)}
-}
 #atlasTools{display:flex;flex:none;flex-direction:column;gap:6px;padding:0 12px 10px}
 #atlasTools:empty{display:none}
 #atlasTools a,.atlas-edit{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 14px;border:1px solid #46939e;background:#10313f;color:#a6f1f1;font:700 14px/1.26 var(--font-wide);text-decoration:none;letter-spacing:normal;text-transform:none;cursor:pointer;border-radius:3px}
 #atlasTools :is(a,button){width:100%}
 #atlasTools a:hover,.atlas-edit:hover,.atlas-edit[aria-pressed=true]{background:#185064;border-color:#80e9ea;color:white}
-#editSelectedCountry{margin:0 0 12px;max-width:calc(100% - 28px);font-size:13px;min-height:32px}
 .library-tools:has(#editWikiPage){gap:10px;display:grid;grid-template-columns:minmax(0,420px) auto}
 .library-tools:has(#editWikiPage) #wsearch{width:100%}
-.atlas-editor{padding:22px;border:1px solid #3c6677;box-shadow:0 24px 80px #000b}
-.atlas-editor::backdrop{background:#010a16bf}
-.atlas-editor .map-picker{display:grid;grid-template-columns:1fr 1.25fr;gap:14px}
-.atlas-editor #worldFields{border:0;border-bottom:1px solid #254355;margin:0;padding:0 0 8px;min-width:0}
-.atlas-editor #worldFields:disabled{opacity:.55}
-.atlas-editor #worldFields input[type=color]{height:38px;cursor:pointer;padding:3px 5px}
-.atlas-editor #worldFields textarea{resize:vertical}
-.atlas-editor #worldNotice,.atlas-editor small{color:#93b9cc;font-size:13px;line-height:1.4}
-.atlas-editor #worldNotice:empty{display:none}
-.atlas-editor input[type=checkbox]{accent-color:#58d4da}
-.atlas-editor [role=alert]{margin-bottom:10px}
-.atlas-editor .pub-actions{position:sticky;bottom:-22px;background:#0b1727;gap:8px;justify-content:flex-start;padding:12px 0}
-.atlas-editor button:disabled{opacity:.52;cursor:default}
 @media(max-width:620px){
  .library-tools:has(#editWikiPage){grid-template-columns:1fr auto;gap:6px}
  #editWikiPage{font-size:12px;padding:6px 8px;max-width:112px}
  #atlasTools{padding:0 8px 7px}
  #atlasTools :is(a,button){padding:4px 8px;min-height:28px;font-size:13px}
- .atlas-editor .map-picker{grid-template-columns:1fr;gap:0}
- .atlas-editor .map-picker label{margin-bottom:0}
- .atlas-editor{padding:16px}
- .atlas-editor .pub-actions{bottom:-16px}
 }
 #loreGrid .ccard,#mechView .mv-sec,.library-card,.library-hero{clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
 #wikiBox .rule-tabs a,#wikiBox .library-card{text-decoration:none;border-bottom-color:transparent}
