@@ -1,4 +1,4 @@
-import {measures,details,formatChange,show} from './measures.js'
+import {measures,details,formatChange,show} from './measures.js?v=b771b63eb4c2'
 import {esc,period,phases} from './shared.js'
 const el=id=>document.getElementById(id)
 const linkTo=c=>c.onMap?`/KhatumGames/atlas.html#map/earth/flat/${c.id}`:`/KhatumGames/atlas.html#wiki/lore/states/${c.article}`
@@ -87,7 +87,7 @@ function catalogue(directory,gm,group){
 }
 function adjustments(c,full=false){
  return `<div class="adjustments" data-version="${c.version}" data-owner="${c.id}">
- <div class="edit-grid">${measures.map(([id,label,max,step])=>`<label>${label}<span><b>${show(c[id])}</b> → <input type="number" aria-label="${label}" min="0" max="${max}" step="${step}" data-value="${id}" value="${c[id]??''}" placeholder="—" ${c[id]!=null?'required':''}></span></label>`).join('')}</div>
+ <div class="edit-grid">${measures.map(([id,label,max,step])=>`<label>${label}<span><b>${measureText(c,id)}</b> → <input type="number" aria-label="${label}" min="0" max="${max}" step="${step}" data-value="${id}" value="${c[id]??''}" placeholder="—" ${c[id]!=null?'required':''}></span></label>`).join('')}</div>
  ${full?`<div class="edit-grid">${details.map(([key,label])=>`<label>${label}<textarea rows="${['special','message'].includes(key)?3:1}" data-value="${key}" maxlength="3500">${esc(c[key])}</textarea></label>`).join('')}</div>
  <label>Военная заметка · только для ГМа<textarea id="staffMemo" rows="3" maxlength="3500" placeholder="Фактический состав и закрытые сведения">${esc(c.staff.memo)}</textarea></label>
  <label><input type="checkbox" data-value="checked" ${c.checked?'checked':''}> Итоги ${c.secondReview?'II':'I'} квартала сверены с ВК</label>
@@ -119,6 +119,18 @@ function previewEdit(state){
   if(memo&&memo.value!==state.cards[out.closest('.adjustments').dataset.owner].staff.memo)out.innerHTML+='<p>Военная заметка изменится только у ГМа.</p>'
  }catch(e){out.textContent=e.message}
 }
+const measureText=(c,k)=>k==='pop'&&c[k]!=null?Number(c[k]).toLocaleString('ru-RU',{maximumFractionDigits:6}):show(c[k])
+function monthReport(c){
+ const x=c.month177
+ if(!x)return ''
+ const m=x.military
+ return `<section class="panel"><small>III квартал 2200 · первый месяц</small><h2>Потери и эвакуация</h2>
+ ${x.displaced?`<p>Погибли мирные жители — <b>${show(x.civilianDeaths)}</b>. Покинули дома — <b>${show(x.displaced)}</b>. Переселенцы остаются в составе населения.</p>`:''}
+ ${m?`<p>Военные потери — <b>${show(m.deaths+m.wounded+m.missing+m.captured)}</b>. Погибли ${show(m.deaths)}, ранены ${show(m.wounded)}, пропали без вести ${show(m.missing)}, в плену ${show(m.captured)}. Потери у Мальты включены.</p>
+ <p>${esc(x.fleet)} Потеряно единиц авиации — ${show(m.airLost)}. Распределение по классам техники предварительное.</p>`:''}
+ <p>Погибших учли в населении один раз. После пересчёта — <b>${show(x.populationAfter)} чел.</b></p>
+ <p>${esc(x.effect)}</p><a href="#news/2200-q3-177">Хроника месяца →</a></section>`
+}
 function orbitRoster(c){
  const fleet=c.satellites
  if(!fleet?.length)return ''
@@ -131,7 +143,7 @@ function orbitRoster(c){
   if(!groups.has(key))groups.set(key,[])
   groups.get(key).push(s)
  }
- const link=s=>`<a href="/KhatumGames/atlas.html?satellite=${encodeURIComponent(s.id)}#map/earth/globe" title="Показать на шаре · ${esc(description(s))}">${esc(s.name)} ↗</a>`
+ const link=s=>`<a href="/KhatumGames/atlas.html?satellite=${encodeURIComponent(s.id)}#map/earth/globe" title="Показать на шаре · ${esc(description(s))}">${esc(s.name)}${s.linkLost?' · нет связи':''} ↗</a>`
  const rows=[...groups.values()].sort(([a],[b])=>a.typeName.localeCompare(b.typeName,'ru')).map(items=>{
   const first=items[0]
   items.sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}))
@@ -151,6 +163,7 @@ function overview(c,gm,updates){
  <section class="panel"><h2>Вооружённые силы</h2><div class="summary-stats">${stats(14,17)}<div><small>Военные ПО / кв.</small><b>${show(military)}</b></div></div><div class="buttons force-open"><a href="#forces/${c.id}" class="primary">Состав и оснащение →</a></div></section>
  </div>
  <div class="power-line storage-line"><span>Зернохранилища　<b>${show(c.stores)}</b> · вместимость ${show(c.stores*15)}</span><span>${Object.values(c.queued).some(Boolean)?'К следующему кварталу　'+[['food','еды'],['services','услуг'],['stores','хранилищ']].filter(([k])=>c.queued[k]).map(([k,t])=>'+'+show(c.queued[k])+' '+t).join(' · '):'Нет одобренных строек в очереди'}</span></div>
+ ${monthReport(c)}
  ${orbitRoster(c)}
  <details class="panel corporate" id="corporations"><summary>Корпорации · ${firms.length} <span>Налоги за квартал　+${show(tax)}</span></summary>
  ${firms.length?`<p>Вклад уже учтён. Ставка компаний составляет ${show(taxRate)}% от базы сборов страны (${show(c.industry.taxBasis??income)}). Открытие нового квартала приносит налог один раз.</p>
@@ -162,7 +175,7 @@ function overview(c,gm,updates){
  ${gm?`<details class="panel corporate" id="baseline"><summary>Сравнить с исходной карточкой <span>Только ГМ</span></summary>
  <p>${esc(c.reason||'Стартовая оценка учитывает прежний масштаб экономики, образование, географию и промышленную базу.')}</p>
  <p>Исходный индекс по прежней шкале — ${show(c.original.score)}, место — ${c.original.rank}. Новая шкала учитывает уровень жизни и ресурсы. Прочерк означает, что исходного значения не было.</p>
- <div class="scroll"><table><thead><tr><th>Показатель</th><th>Было</th><th>Предложение</th><th>Сейчас</th></tr></thead><tbody>${measures.filter(([k])=>!["av","stores"].includes(k)).map(([key,label])=>`<tr><td>${label}</td><td>${show(c.original[key])}</td><td>${show(c.proposal[key])}</td><td>${show(c[key])}</td></tr>`).join('')}</tbody></table></div></details>`:''}`
+ <div class="scroll"><table><thead><tr><th>Показатель</th><th>Было</th><th>Предложение</th><th>Сейчас</th></tr></thead><tbody>${measures.filter(([k])=>!["av","stores"].includes(k)).map(([key,label])=>`<tr><td>${label}</td><td>${show(c.original[key])}</td><td>${show(c.proposal[key])}</td><td>${measureText(c,key)}</td></tr>`).join('')}</tbody></table></div></details>`:''}`
 }
 
 function dossier(state,directory,id){
@@ -188,7 +201,7 @@ function dossier(state,directory,id){
  <label><input id="resetFlag" type="checkbox"> Восстановить исходный флаг</label></div>
  <h2>Закрытые показатели · было → станет</h2><p>Общая численность распределяется по текущим долям. Чтобы изменить отдельный класс, откройте «Состав и оснащение». При сокращении первыми списываются последние номера.</p>${adjustments(c,true)}<div class="buttons"><button class="primary">Сохранить карточку</button><a href="#card/${c.id}">Отмена</a></div></form>`:''}
  <div class="power-line"><a href="#states/rating">Национальная мощь　<b>${show(c.score)}</b>　·　${c.rank} место из ${directory.filter(x=>!x.archived).length} ↗</a><a href="/KhatumGames/atlas.html#wiki/mech/indicators">Что значат показатели ↗</a></div>
- <div class="panel card-measures">${measures.slice(0,10).map(([key,label,max])=>`<div data-metric="${key}"><small>${label}</small><b>${show(c[key])}</b>${(max===100||max===10||key==='av')&&c[key]!=null?`<div class="metric-track"><i style="width:${Math.min(100,c[key]*100/max)}%"></i></div>`:''}</div>`).join('')}</div>
+ <div class="panel card-measures">${measures.slice(0,10).map(([key,label,max])=>`<div data-metric="${key}"><small>${label}</small><b>${measureText(c,key)}</b>${(max===100||max===10||key==='av')&&c[key]!=null?`<div class="metric-track"><i style="width:${Math.min(100,c[key]*100/max)}%"></i></div>`:''}</div>`).join('')}</div>
  <div class="power-line"><span>Прямые сборы　<b>${show(c.industry.income)}</b></span><span>Свободно в казне　<b>${show(c.treasury-(c.reserved||0))}</b></span><span>Ремонт флота　<b>${c.damaged||0}</b> · вне ремонта　<b>${c.ships-(c.damaged||0)}</b></span></div>
  ${overview(c,gm,state.forceUpdates?.[c.id])}
  <div hidden data-papers="${esc(c.id)}"></div>

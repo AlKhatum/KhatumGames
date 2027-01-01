@@ -39,10 +39,18 @@ export function earthOrbits(){
  function update(){
   const picked=sat.items.filter(which)
   const ids=new Set(picked.map(it=>it.s.id))
-  for(const row of list.children)row.hidden=!ids.has(row.dataset.id)
+  const missing=new Set(picked.filter(it=>it.raw.linkLost).map(it=>it.s.id))
+  for(const row of list.children){
+   row.hidden=!ids.has(row.dataset.id)
+   if(missing.has(row.dataset.id)){
+    const tag=row.querySelector('.sat-type')
+    if(tag){tag.textContent='Нет связи';tag.title='Нет связи с 27-го дня. Гибель аппарата не подтверждена.';tag.style.color='#ffc274'}
+   }
+  }
   for(const it of sat.items)if(!sat.scope(it))it.screen=null
   caption.textContent='Спутники · '+ids.size
   status.textContent=ids.size?'На шаре видны аппараты с ближней стороны и над горизонтом.':'По этому фильтру аппаратов нет.'
+  if(missing.size)status.textContent+=' Без связи — '+missing.size+'.'
   if(!ids.has(sat.sel))tools.selectSat(picked[0]?.s.id||null,false)
   tools.globeDirty()
  }
