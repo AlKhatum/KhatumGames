@@ -27,6 +27,67 @@ function conflictLayer(session,api){
  layer.after(flatHits);sphere.after(globeHits)
  const directHits=new URLSearchParams(location.search).has('impacts')
  let showHits=true,hit=-1,expandHits=directHits,lastHitView='',lastHitZoom=0
+ const climate=session.world.fallout
+ const finalStep=(climate?.closures.length||1)-1
+ let turn=Math.min(climate?.elapsed||0,finalStep),zonesOn=!!climate
+ // Approximate game areas. The two outlines track restrictions on land use, not blast radii.
+ const footprints=[
+  [[-4,-9],[2,-10],[4,-4],[2,1],[5,7],[0,9],[-3,6],[-2,2],[-5,0]],
+  [[-3,-2],[3,-5],[8,-4],[11,1],[7,4],[4,3],[2,6],[-2,4]],
+  [[-13,1],[-6,-4],[1,-5],[6,-4],[9,0],[4,3],[1,6],[-4,3],[-10,4]],
+  [[-7,-11],[-1,-9],[3,-4],[2,0],[8,9],[7,13],[1,7],[-2,3],[-3,-3],[-7,-6]],
+  [[-9,-3],[-6,-7],[-1,-6],[5,-7],[10,-1],[6,2],[4,6],[-3,5],[-7,1]],
+  [[-8,-2],[-3,-5],[1,-4],[6,-5],[8,0],[3,4],[-1,3],[-4,5],[-8,2]]
+ ]
+ const flatZones=layer.cloneNode(false),globeZones=sphere.cloneNode(false)
+ flatZones.id='surfaceExclusions';globeZones.id='globeExclusions'
+ flatHits.before(flatZones);globeHits.before(globeZones)
+ for(const root of [flatZones,globeZones]){
+  root.innerHTML=footprints.map(()=>'<g><path class="fallout-limit"/><path class="fallout-closed"/></g>').join('')
+ }
+ let boundaries=[]
+ function updateAreas(){
+  const a=climate?.extent[turn]||0,b=climate?.closures[turn]||0
+  const visible=zonesOn&&(a||b)
+  flatZones.style.display=globeZones.style.display=visible?'':'none'
+  boundaries=[]
+  if(visible)footprints.forEach((pts,i)=>{
+   const [,,x,y]=aftermath[i]
+   // Forecasts store the remaining area fraction. Scale each linear dimension by its square root.
+   const scales=[Math.sqrt(a/100),.41*Math.sqrt(b/100)]
+   const rings=scales.map((f,j)=>{
+    const ring=f?pts.map(([dx,dy])=>[x+dx*f,y+dy*f]):[]
+    const path=flatZones.children[i].children[j]
+    path.setAttribute('d',ring.length?'M'+ring.join(' L')+'Z':'')
+    return ring.map(p=>window.KGGeo.toLL(...p))
+   })
+   boundaries.push(rings)
+  })
+  lastHitView=''
+  if(map.globe&&tools.globeMode)positionHits(map.globe)
+ }
+ function projectAreas(g){
+  const w=g.cv.clientWidth/2,h=g.cv.clientHeight/2
+  boundaries.forEach((rings,i)=>rings.forEach((ring,j)=>{
+   const pts=ring.map(p=>g.project(...p))
+   const path=globeZones.children[i].children[j]
+   path.setAttribute('d',pts.length&&pts.every(p=>p[2]>0)?'M'+pts.map(([x,y])=>[w+x,h+y]).join(' L')+'Z':'')
+  }))
+ }
+ function outlook(){
+  if(!climate)return ''
+  const year=2200+Math.floor((turn+2)/4),q=['I','II','III','IV'][(turn+2)%4]
+  const label=turn===climate.elapsed?'Сейчас':turn<climate.elapsed?'Ранее':'Прогноз'
+  return `<b>${label} · ${q} кв. ${year}</b><br>От исходной площади осталось<br>Внешняя зона · ${climate.extent[turn]||0}%　Пустоши · ${climate.closures[turn]||0}%`
+ }
+ function hazardControls(){
+  if(!climate)return ''
+  return `<div class="fallout-legend"><label><input id="showZones" type="checkbox" ${zonesOn?'checked':''}> Зоны загрязнения</label>
+  ${expandHits&&zonesOn?`<p class="zone-key"><span><i></i>Ограничен доступ</span><span><i class="zone-core"></i>Пустошь</span></p>
+   <output id="zoneForecast" for="zoneTime">${outlook()}</output>
+   <input type="range" min="0" max="${finalStep}" step="1" value="${turn}" id="zoneTime" aria-label="Ходов с момента ударов">
+   <small>Прогноз при очистке территорий. Исходная тяжесть — ${climate.severity}/10.</small>`:''}</div>`
+ }
  // A leader keeps the symbol clear of city icons. Both projections use the same anchors.
  const offsets=[[-15,19],[-21,-13],[19,-22],[-19,10],[19,-18],[-18,-17]]
  function renderHits(root){
@@ -43,15 +104,18 @@ function conflictLayer(session,api){
  renderHits(flatHits);renderHits(globeHits)
  const anchors=aftermath.map(([, ,x,y])=>window.KGGeo.toLL(x,y))
  function positionHits(g){
-  if(!showHits)return
+  if(!showHits&&!boundaries.length)return
   const {s}=map.view
   if(g){
    const key=[g.cv.clientWidth,g.cv.clientHeight,g.lon,g.lat,g.zoom].join('/')
    if(key===lastHitView)return
    lastHitView=key
+   projectAreas(g)
   }else{
    if(!s||s===lastHitZoom)return
    lastHitZoom=s
+   flatZones.style.setProperty('--zone-outline',String(1.5/s))
+   flatZones.style.setProperty('--zone-dashes',`${4/s} ${2/s}`)
   }
   const nodes=(g?globeHits:flatHits).children
   for(let i=0;i<aftermath.length;i++){
@@ -69,17 +133,19 @@ function conflictLayer(session,api){
  tools.afterGlobe.push(positionHits)
  function visibility(){
   flatHits.style.display=globeHits.style.display=showHits?'':'none'
+  lastHitView='';lastHitZoom=0
+  updateAreas()
   positionHits()
   if(map.globe&&tools.globeMode)positionHits(map.globe)
  }
  function centerHit(i){
   const overview=i<0
   const [x,y]=overview?[2611,1554]:aftermath[i].slice(2,4)
-  if(tools.globeMode){tools.lookAt(x,y,overview?1.2:3);return}
+  if(tools.globeMode){tools.lookAt(x,y,overview?1.2:zonesOn?6:3);return}
   const bottom=matchMedia('(max-width:720px)').matches||frame.clientWidth<600
   const inset=bottom?0:panel.offsetWidth+20
   const lift=bottom?Math.min(viewport.clientHeight*.22,panel.offsetHeight/2):0
-  const zoom=overview?Math.min(1.35,(viewport.clientWidth-inset-84)/1232,(viewport.clientHeight-2*lift-120)/380):3
+  const zoom=overview?Math.min(1.35,(viewport.clientWidth-inset-84)/1232,(viewport.clientHeight-2*lift-120)/380):zonesOn?6:3
   const s=Math.max(map.view.s,zoom)
   tools.centerOn(x-inset/(2*s),y+lift/s,s)
  }
@@ -94,11 +160,13 @@ function conflictLayer(session,api){
  }
  function impactIndex(){
   return `<section class="impact-index"><div class="bt-row"><label><input id="showImpacts" type="checkbox" ${showHits?'checked':''}> Ядерные удары</label><button data-action="hits" aria-expanded="${expandHits}">${expandHits?'Свернуть':'6 районов'}</button></div>
-  ${expandHits?`<p>III квартал 2200 · Указаны примерные районы. Один знак может обозначать несколько взрывов.</p>
+  ${hazardControls()}
+  ${expandHits?`<p>III кв. 2200 · Границы условны.</p>
    ${hit<0?'':`<p class="impact-detail"><b>День ${aftermath[hit][0]} · ${aftermath[hit][1]}</b><br>${aftermath[hit][4]}</p>`}
    <div class="bt-chips">${aftermath.map(([day,name],i)=>`<button data-impact="${i}" aria-pressed="${hit===i}">${day} · ${name}</button>`).join('')}</div>
+   <p>Одна метка может объединять несколько взрывов.</p>
    <p>День 27 · Взрывы на орбите нарушили связь, навигацию и метеонаблюдения.</p>
-   <a href="https://vk.ru/wall-225357958_177" target="_blank" rel="noopener">Хроника событий ↗</a>`:''}</section>`
+   <a href="./#news/2200-q3-177">Хроника событий →</a>`:''}</section>`
  }
  let tension=session.world.tension,selected=-1,province=0,fronts=[],ground={},drawing=null,pointer=null,dirty=false,open=false,ready=false
  const tip=t=>window.KG.toast(t)
@@ -264,9 +332,16 @@ function conflictLayer(session,api){
   if(!ready)await start()
   open=true;paint()
  })
+ panel.oninput=e=>{
+  if(e.target.id!=='zoneTime')return
+  turn=Number(e.target.value)
+  by('zoneForecast').innerHTML=outlook()
+  updateAreas()
+ }
  panel.onchange=e=>{
   const t=e.target
   if(t.id==='showImpacts'){showHits=t.checked;visibility()}
+  if(t.id==='showZones'){zonesOn=t.checked;updateAreas();paint()}
   if(t.id==='frontSelect')choose(+t.value)
   if(t.id==='showFront')tools.show('conflicts',t.checked)
   if(t.id==='showLand')tools.show('provBorders',t.checked)

@@ -45,6 +45,7 @@ function reportTable(b,i,section){
   <tbody>${rows.map(([first,...rest])=>`<tr><th scope="row">${esc(first)}</th>${rest.map(t=>`<td>${esc(t)}</td>`).join('')}</tr>`).join('')}</tbody>
  </table></div>`
 }
+const datedEntry=b=>b.kind==='p'&&/^День\s+\d+\./.test(b.text)&&b.runs?.[0]?.[1]
 export function story(x,wiki=false){
  let ix=0,section=x.title
  const total=x.blocks.filter(b=>b.kind==='figure').length
@@ -57,6 +58,10 @@ export function story(x,wiki=false){
   }
   if(b.kind==='table')return reportTable(b,i,section)
   if(b.kind==='ul')return `<ul id="part-${i}">`+b.lines.map(t=>'<li>'+rich(t)+'</li>').join('')+'</ul>'
+  if(x.impactMap&&datedEntry(b)){
+   section=b.text
+   return `<h3 id="part-${i}" class="chron-h3">${rich(b)}</h3>`
+  }
   if(['cite','h2','h3'].includes(b.kind))section=b.text
   const tag=({cite:'h3',h2:'h2',h3:'h3',blockquote:'blockquote'})[b.kind]||'p'
   return `<${tag} id="part-${i}" class="chron-${b.kind}">${rich(b)}${b.text?.startsWith('Аудиовложение в оригинале ВК')?'　'+vkLink(x.source,'Источник'):''}</${tag}>`
@@ -69,7 +74,12 @@ function indexOfIssue(x,route,selected){
  x.blocks.forEach((b,i)=>{
   if(b.kind==='table')tables.push({i,title:subject})
   if(['h2','h3','cite'].includes(b.kind))subject=b.text
-  if(b.kind==='h2'&&/^Часть\s/i.test(b.text)){
+  if(x.impactMap&&['h2','cite'].includes(b.kind)){
+   group={i,title:b.text,items:[]}
+   chapters.push(group)
+  }else if(x.impactMap&&group&&datedEntry(b)){
+   group.items.push({i,title:b.text,sub:true})
+  }else if(b.kind==='h2'&&/^Часть\s/i.test(b.text)){
    group=null
    chapters.push({i,title:b.text,major:true})
   }else if(grouped&&b.kind==='cite'){
@@ -95,10 +105,10 @@ export function coverImage(cover){
 export function archiveView(x,gm,selected,sub){
  const route='#news/'+x.id
  const edit=gm?`<a href="#gm/${x.kind}/${x.id}">Редактировать</a>`:''
- const credit=`<small class="kicker">${esc(x.period)}　/　${esc(x.author||'ГМ')}</small>`
+ const credit=`<small class="kicker">${x.kind==='event'?'Событие　/　':''}${esc(x.period)}　/　${esc(x.author||'ГМ')}</small>`
  const wallLabel=x.wall?.match(/_(\d+)/)?.[1]
  const cover=x.image||x.blocks.find(b=>b.kind==='figure')?.image
- if(!selected)return `<article class="panel digest">${cover?`<a href="${route}"><img src="${coverImage(cover)}" loading="lazy" decoding="async" alt=""></a>`:''}<div>${credit}<h2><a href="${route}">${esc(x.title)}</a></h2><p>${esc(x.lead)}</p><div class="buttons"><a class="primary" href="${route}">Читать сводку →</a>${edit}</div></div></article>`
+ if(!selected)return `<article class="panel digest">${cover?`<a href="${route}"><img src="${coverImage(cover)}" loading="lazy" decoding="async" alt=""></a>`:''}<div>${credit}<h2><a href="${route}">${esc(x.title)}</a></h2><p>${esc(x.lead)}</p><div class="buttons"><a class="primary" href="${route}">${x.kind==='event'?'Читать событие':'Читать сводку'} →</a>${edit}</div></div></article>`
  const atlas=x.impactMap?'<a href="atlas.html?impacts=1#map/earth/flat">Районы ядерных ударов ↗</a>':''
  return `<div class="issue-grid"><article class="panel issue"><header>${credit}<h2>${esc(x.title)}</h2><div class="issue-links">${atlas}<a href="${turnWall(x.period)}">Посты за квартал</a>${vkLink(x.source,'Статья ВК')}${vkLink(x.wall,wallLabel?'Запись №'+wallLabel:'Запись ВК')}${edit}</div></header>${story(x)}<footer><a href="${route}">К началу ↑</a><a href="${turnWall(x.period)}">Игровые посты →</a></footer></article>${indexOfIssue(x,route,sub)}<a class="issue-jump" href="${route}/index">Содержание ↑</a></div>`
 }

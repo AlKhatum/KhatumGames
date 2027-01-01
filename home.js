@@ -1,5 +1,5 @@
 import {artwork} from './public/media.js'
-import {archiveView,coverImage,turnWall,turnKey,byTurn,fromSummary} from './archive.js?v=c530481b0bb0'
+import {archiveView,coverImage,turnWall,turnKey,byTurn,fromSummary} from './archive.js?v=4d84f0947d7b'
 import {levels,phases,period,esc,stages,tensionMeter,stageLabel} from './shared.js'
 const map='/KhatumGames/atlas.html#map/earth/flat',lore='/KhatumGames/atlas.html#wiki/lore',rules='/KhatumGames/atlas.html#wiki/mech/intro'
 const svg=k=>`<svg class="ico-svg" aria-hidden="true"><use href="#i-${k}"/></svg>`
@@ -122,7 +122,16 @@ export function news(state,id,sub){
 }
 export function spots(state){
  const w=state.world
+ const f=w.fallout,t=f?.elapsed
+ const advisory=f&&t<f.closures.length-1?`<section class="panel">
+ <small class="kicker">${t===0?'Региональная ядерная осень':'Последствия ядерных ударов'} · III квартал 2200</small>
+ <h2>Загрязнение и снабжение</h2>
+ <p>Начальная тяжесть загрязнения — ${f.severity}/10. В шести районах выделены локальные пустоши. Границы зон ориентировочные. В пострадавших районах сохраняется риск новых потерь среди населения.</p>
+ ${t===0?'<p>Под дымом отдельные солнечные станции теряют 5–15% выработки. При затяжном задымлении поздние культуры могут недобрать 3–7% местного урожая.</p>':''}
+ ${f.freight[t]?`<p>Пока растут расходы на страхование и фрахт, доставка морем обходится в среднем на <b>${f.freight[t]}%</b> дороже. На затронутых средиземноморских маршрутах действует единая надбавка <b>${f.mediterranean[t]}%</b>. Надбавки не суммируются и касаются только стоимости перевозки.</p>`:''}
+ <div class="buttons"><a href="/KhatumGames/atlas.html?impacts=1#map/earth/flat">Зоны на карте →</a><a href="#news/2200-q3-177">Хроника событий →</a></div></section>`:''
  return `<div class="page-head"><small class="kicker">Состояние мира · ${period(w)}</small><h1>Горячие точки</h1></div>
+ ${advisory}
  <section class="panel conflict-list">
  <div class="conflict-heading">${tensionMeter(w.tension)}
  <div class="buttons"><a class="primary" href="/KhatumGames/atlas.html?conflict=all#map/earth/flat">Все очаги на карте</a>${state.role==='gm'&&!state.readOnly?'<a href="#gm/world">Редактировать</a>':''}</div></div>
