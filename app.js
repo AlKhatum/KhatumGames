@@ -1,12 +1,12 @@
 import {forcesScreen} from './forces-ui.js?v=f1056f233a5e'
 import {catalogue,dossier,bindDossier,previewEdit,showCardFiles} from './dossier.js?v=93b5199ab89c'
 import {publisher,bindPublishing} from './publisher.js?v=61aac343048b'
-import {api,connectNavigation} from './navigation.js?v=41be97b5a884'
-import {makeWall} from './wall.js?v=5f5042fbfc23'
+import {api,connectNavigation} from './navigation.js?v=65faee1ab0bd'
+import {makeWall} from './wall.js?v=f7dd1b7511ab'
 import {quarter,foodPlan,fourQuarters} from './food.js'
 import {fundingPlan} from './finance.js'
 import {defaults,esc} from './shared.js'
-import {admin,mediaInfo,saveAdmin,spotRow,sidebar,home,news,spots,clock} from './home.js?v=968beed5b3a3'
+import {admin,mediaInfo,saveAdmin,spotRow,sidebar,home,news,spots,clock} from './home.js?v=1b784108eeb1'
 const el=id=>document.getElementById(id)
 const root=el('root')
 const [people,state,directory]=await Promise.all([

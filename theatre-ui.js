@@ -1,4 +1,13 @@
 import {esc,stageLabel,tensionMeter} from './shared.js'
+// Public chronicle, wall-225357958_177. One map reference per area, never a blast radius.
+const aftermath=[
+ [11,'Побережье Сардинии',2140,1565,'В районах высадки произошло несколько взрывов. Бои за Кальяри продолжаются.'],
+ [15,'Брест · Бретань',1995,1435,'Разрушены портовые кварталы. Приём судов нарушен.'],
+ [15,'Предместья Парижа',2065,1433,'Пострадали жилые кварталы в бассейне Сены. Вдоль канала нарушена связь.'],
+ [21,'Долина Нила',2397,1740,'Нарушена работа оросительных систем. Воду в Новый Каир доставляют экстренные службы. Точное место взрыва не названо.'],
+ [23,'Иркутск',3226.2,1367.2,'Пострадали жилые кварталы и промышленная зона. В части города нарушены связь и управление.'],
+ [25,'Кутаиси',2527,1533,'Разрушены кварталы города. Раненых эвакуируют в Тбилиси, где вторую атаку предотвратили.']
+]
 function conflictLayer(session,api){
  const map=window.KGMap
  if(!map?.battlefield)return
@@ -12,6 +21,85 @@ function conflictLayer(session,api){
  toggle.id='battleToggle';toggle.textContent='Конфликты и рельеф'
  panel.id='battlePanel';panel.hidden=true;panel.className='panel'
  frame.append(toggle,panel)
+ const flatHits=layer.cloneNode(false),globeHits=sphere.cloneNode(false)
+ flatHits.id='impactSites';globeHits.id='orbitalViewSites'
+ flatHits.style.display=''
+ layer.after(flatHits);sphere.after(globeHits)
+ const directHits=new URLSearchParams(location.search).has('impacts')
+ let showHits=true,hit=-1,expandHits=directHits,lastHitView='',lastHitZoom=0
+ // A leader keeps the symbol clear of city icons. Both projections use the same anchors.
+ const offsets=[[-15,19],[-21,-13],[19,-22],[-19,10],[19,-18],[-18,-17]]
+ function renderHits(root){
+  root.innerHTML=aftermath.map(([day,name],i)=>{
+   const [dx,dy]=offsets[i]
+   return `<g data-hit="${i}"><title>День ${day} · ${esc(name)}</title><line x2="${dx}" y2="${dy}" stroke="#ffb167" stroke-width="1.5"/><circle r="2.6" fill="#fff3be" stroke="#48191a"/><g transform="translate(${dx} ${dy})" class="impact-badge"><circle r="11" fill="#311821" stroke="#ffad6e" stroke-width="1.5"/><circle r="2" fill="#ffcc82"/>${[0,120,240].map(a=>`<path fill="#ffbf70" transform="rotate(${a})" d="M-8 0 A8 8 0 0 1 -4 -6.93 L-1.6 -2.77 A3.2 3.2 0 0 0 -3.2 0Z"/>`).join('')}</g></g>`
+  }).join('')
+  root.addEventListener('pointerdown',e=>{if(e.target.closest('[data-hit]'))e.stopPropagation()})
+  root.addEventListener('click',e=>{
+   const pin=e.target.closest('[data-hit]')
+   if(pin){e.stopPropagation();locateHit(+pin.dataset.hit)}
+  })
+ }
+ renderHits(flatHits);renderHits(globeHits)
+ const anchors=aftermath.map(([, ,x,y])=>window.KGGeo.toLL(x,y))
+ function positionHits(g){
+  if(!showHits)return
+  const {s}=map.view
+  if(g){
+   const key=[g.cv.clientWidth,g.cv.clientHeight,g.lon,g.lat,g.zoom].join('/')
+   if(key===lastHitView)return
+   lastHitView=key
+  }else{
+   if(!s||s===lastHitZoom)return
+   lastHitZoom=s
+  }
+  const nodes=(g?globeHits:flatHits).children
+  for(let i=0;i<aftermath.length;i++){
+   let [, ,x,y]=aftermath[i]
+   if(g){
+    const [u,v,z]=g.project(...anchors[i])
+    nodes[i].style.display=z>0?'':'none'
+    if(z<=0)continue
+    x=g.cv.clientWidth/2+u;y=g.cv.clientHeight/2+v
+   }
+   nodes[i].setAttribute('transform',`translate(${x} ${y}) scale(${g?1:1/s})`)
+  }
+ }
+ tools.afterView.push(()=>positionHits())
+ tools.afterGlobe.push(positionHits)
+ function visibility(){
+  flatHits.style.display=globeHits.style.display=showHits?'':'none'
+  positionHits()
+  if(map.globe&&tools.globeMode)positionHits(map.globe)
+ }
+ function centerHit(i){
+  const overview=i<0
+  const [x,y]=overview?[2611,1554]:aftermath[i].slice(2,4)
+  if(tools.globeMode){tools.lookAt(x,y,overview?1.2:3);return}
+  const bottom=matchMedia('(max-width:720px)').matches||frame.clientWidth<600
+  const inset=bottom?0:panel.offsetWidth+20
+  const lift=bottom?Math.min(viewport.clientHeight*.22,panel.offsetHeight/2):0
+  const zoom=overview?Math.min(1.35,(viewport.clientWidth-inset-84)/1232,(viewport.clientHeight-2*lift-120)/380):3
+  const s=Math.max(map.view.s,zoom)
+  tools.centerOn(x-inset/(2*s),y+lift/s,s)
+ }
+ async function locateHit(i){
+  if(drawing||dirty)return tip('Завершите или сбросьте правку участка.')
+  hit=i;expandHits=true;showHits=true;visibility()
+  if(!ready){await map.ready();await refresh()}
+  open=true
+  paint()
+  centerHit(i)
+  panel.scrollTop=0
+ }
+ function impactIndex(){
+  return `<section class="impact-index"><div class="bt-row"><label><input id="showImpacts" type="checkbox" ${showHits?'checked':''}> Ядерные удары</label><button data-action="hits" aria-expanded="${expandHits}">${expandHits?'Свернуть':'6 районов'}</button></div>
+  ${expandHits?`<p>III квартал 2200 · Указаны примерные районы. Один знак может обозначать несколько взрывов.</p>
+   ${hit<0?'':`<p class="impact-detail"><b>День ${aftermath[hit][0]} · ${aftermath[hit][1]}</b><br>${aftermath[hit][4]}</p>`}
+   <div class="bt-chips">${aftermath.map(([day,name],i)=>`<button data-impact="${i}" aria-pressed="${hit===i}">${day} · ${name}</button>`).join('')}</div>
+   <p>День 27 · Взрывы на орбите нарушили связь, навигацию и метеонаблюдения.</p>
+   <a href="https://vk.ru/wall-225357958_177" target="_blank" rel="noopener">Хроника событий ↗</a>`:''}</section>`
+ }
  let tension=session.world.tension,selected=-1,province=0,fronts=[],ground={},drawing=null,pointer=null,dirty=false,open=false,ready=false
  const tip=t=>window.KG.toast(t)
  const selectedFront=()=>fronts[selected]
@@ -99,6 +187,8 @@ function conflictLayer(session,api){
  }
  function paint(){
   panel.hidden=!open
+  panel.classList.toggle('showing-hits',expandHits)
+  panel.classList.toggle('small-frame',frame.clientWidth<600)
   if(tools.globeMode&&open&&frame.clientWidth<760&&!by('satPanel').classList.contains('collapsed'))by('satToggle').click()
   if(!ready||!open)return
   const f=selectedFront()
@@ -106,6 +196,7 @@ function conflictLayer(session,api){
   const keepEdit=by('battleEdit')?.open,keepName=by('battleName')?.value
   panel.innerHTML=`<div class="bt-row"><b>Обстановка</b><button data-action="close" aria-label="Свернуть">×</button></div>
   ${tensionMeter(tension)}
+  ${impactIndex()}
   <div class="bt-row"><label><input id="showFront" type="checkbox" ${visible()?'checked':''}> Конфликты</label>
   <label><input id="showLand" type="checkbox" ${by('provBordersLayer').style.display!=='none'?'checked':''}> Провинции</label></div>
   <select id="frontSelect" aria-label="Горячая точка"><option value="-1">Все очаги · ${fronts.length}</option>${fronts.map((x,i)=>`<option value="${i}" ${selected===i?'selected':''}>${i+1}. ${esc(x.name)}</option>`).join('')}</select>
@@ -175,6 +266,7 @@ function conflictLayer(session,api){
  })
  panel.onchange=e=>{
   const t=e.target
+  if(t.id==='showImpacts'){showHits=t.checked;visibility()}
   if(t.id==='frontSelect')choose(+t.value)
   if(t.id==='showFront')tools.show('conflicts',t.checked)
   if(t.id==='showLand')tools.show('provBorders',t.checked)
@@ -185,6 +277,8 @@ function conflictLayer(session,api){
   if(!button)return
   const d=button.dataset,action=d.action,f=selectedFront()
   try{
+   if(action==='hits'){expandHits=!expandHits;paint();return}
+   if(d.impact!==undefined)return await locateHit(+d.impact)
    if(d.pick!==undefined)return choose(+d.pick)
    if(d.site)focus(+d.site,f)
    if(action==='close'){if(!drawing)open=false}
@@ -246,8 +340,14 @@ function conflictLayer(session,api){
   }
  })
  const params=new URLSearchParams(location.search),direct=params.get('conflict')
+ map.ready().then(visibility).catch(e=>tip(e.message))
+ if(directHits&&location.hash.startsWith('#map/earth')){
+  window.addEventListener('world-ready',()=>start().then(()=>{
+   requestAnimationFrame(()=>{if(open&&hit<0)centerHit(-1)})
+  }).catch(e=>tip(e.message)),{once:true})
+ }
  const fromCard=location.hash.startsWith('#map/earth/globe')&&(params.has('satellite')||params.has('fleet'))
- if(location.hash.startsWith('#map')&&(direct!==null||visible())){
+ if(!directHits&&location.hash.startsWith('#map')&&(direct!==null||visible())){
   // Keep the conflict markers, but let the satellite panel own the initial selection.
   if(fromCard&&direct===null)map.ready().then(refresh).catch(e=>tip(e.message))
   else start().then(()=>{if(direct==='all')choose(-1);else if(direct!==null&&fronts[+direct])choose(+direct)}).catch(e=>tip(e.message))

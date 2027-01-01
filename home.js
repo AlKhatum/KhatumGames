@@ -1,5 +1,5 @@
 import {artwork} from './public/media.js'
-import {archiveView,coverImage,turnWall,turnKey,byTurn,fromSummary} from './archive.js?v=fdf74730ceee'
+import {archiveView,coverImage,turnWall,turnKey,byTurn,fromSummary} from './archive.js?v=c530481b0bb0'
 import {levels,phases,period,esc,stages,tensionMeter,stageLabel} from './shared.js'
 const map='/KhatumGames/atlas.html#map/earth/flat',lore='/KhatumGames/atlas.html#wiki/lore',rules='/KhatumGames/atlas.html#wiki/mech/intro'
 const svg=k=>`<svg class="ico-svg" aria-hidden="true"><use href="#i-${k}"/></svg>`

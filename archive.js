@@ -99,6 +99,7 @@ export function archiveView(x,gm,selected,sub){
  const wallLabel=x.wall?.match(/_(\d+)/)?.[1]
  const cover=x.image||x.blocks.find(b=>b.kind==='figure')?.image
  if(!selected)return `<article class="panel digest">${cover?`<a href="${route}"><img src="${coverImage(cover)}" loading="lazy" decoding="async" alt=""></a>`:''}<div>${credit}<h2><a href="${route}">${esc(x.title)}</a></h2><p>${esc(x.lead)}</p><div class="buttons"><a class="primary" href="${route}">Читать сводку →</a>${edit}</div></div></article>`
- return `<div class="issue-grid"><article class="panel issue"><header>${credit}<h2>${esc(x.title)}</h2><div class="issue-links"><a href="${turnWall(x.period)}">Посты за квартал</a>${vkLink(x.source,'Статья ВК')}${vkLink(x.wall,wallLabel?'Запись №'+wallLabel:'Запись ВК')}${edit}</div></header>${story(x)}<footer><a href="${route}">К началу ↑</a><a href="${turnWall(x.period)}">Игровые посты →</a></footer></article>${indexOfIssue(x,route,sub)}<a class="issue-jump" href="${route}/index">Содержание ↑</a></div>`
+ const atlas=x.impactMap?'<a href="atlas.html?impacts=1#map/earth/flat">Районы ядерных ударов ↗</a>':''
+ return `<div class="issue-grid"><article class="panel issue"><header>${credit}<h2>${esc(x.title)}</h2><div class="issue-links">${atlas}<a href="${turnWall(x.period)}">Посты за квартал</a>${vkLink(x.source,'Статья ВК')}${vkLink(x.wall,wallLabel?'Запись №'+wallLabel:'Запись ВК')}${edit}</div></header>${story(x)}<footer><a href="${route}">К началу ↑</a><a href="${turnWall(x.period)}">Игровые посты →</a></footer></article>${indexOfIssue(x,route,sub)}<a class="issue-jump" href="${route}/index">Содержание ↑</a></div>`
 }
 
